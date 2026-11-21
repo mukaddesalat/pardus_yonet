@@ -3,7 +3,9 @@
 Kipler (argv[1], JSON):
   {"kip": "ekran_kilit", "eylem": "kilitle"|"ac", "mesaj": "..."}
   {"kip": "duyuru", "baslik": "...", "mesaj": "..."}
-  {"kip": "internet", "eylem": "kisitla"|"ac"}
+  {"kip": "ses", "eylem": "sessiz"|"kis"|"geri", "seviye": 20}
+  {"kip": "internet", "kip": "acik"|"kara_liste"|"beyaz_liste", ...}
+  {"kip": "eklenti", "eylem": "kur"|"kaldir"|"durum", ...}
   {"kip": "masaustu_url", "baslik": "...", "url": "...", "otomatik_ac": true|false}
   {"kip": "masaustu_dosya", "dosya_adi": "...", "icerik_b64": "..."}
   {"kip": "hosts_ekle", "ip": "192.168.23.142", "ad": "abc.local"}
@@ -12,12 +14,14 @@ Kipler (argv[1], JSON):
 
 import base64
 import html
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -28,7 +32,6 @@ except ImportError:  # Windows test ortamı
     pwd = None
 
 PROFIL = "ogrenci"
-ZINCIR = "PSY_SINIF_NET"
 HOSTS_YOLU = Path("/etc/hosts")
 # runuser /usr/sbin altındadır; dar PATH ile "No such file or directory: 'runuser'" hatası alınıyordu.
 YOL = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -36,6 +39,19 @@ KILIT_BETIGI = Path("/run/psy-bana-bakin.py")
 KILIT_GUNLUGU = Path("/run/psy-bana-bakin.log")
 DUYURU_BETIGI = Path("/run/psy-duyuru.py")
 DUYURU_GUNLUGU = Path("/run/psy-duyuru.log")
+SES_DURUM_YOLU = Path("/var/lib/pardus-sinif-yonetimi/ses-durumu.json")
+EKLENTI_KOK = Path("/usr/share/pardus-lab-eklenti")
+CHROMIUM_POLITIKA_DIZINLERI = [
+    Path("/etc/chromium/policies/managed"),
+    Path("/etc/opt/chrome/policies/managed"),
+]
+FIREFOX_POLITIKA_YOLU = Path("/etc/firefox/policies/policies.json")
+FIREFOX_MANAGED_STORAGE = Path("/usr/lib/mozilla/managed-storage")
+FIREFOX_ESR_KOKLER = [
+    Path("/usr/lib/firefox-esr"),
+    Path("/usr/lib/firefox"),
+]
+VARSAYILAN_GECKO_ID = "lab-kaptani-kisit@pardus.local"
 
 # Öğrenci masaüstünde öğrenci hesabıyla çalışan tam ekran "Bana Bakın" katmanı.
 # GTK3 (Pardus GNOME'da hazır) ile; olmazsa Tk ile. Klavye ve fare yakalanır,
@@ -625,39 +641,587 @@ def duyuru(p: dict) -> dict:
             "mesaj": f"Belirgin duyuru ({sure_sn} sn süreli) öğrenci ekranında gösterildi"}
 
 
-def internet(p: dict | str = "kisitla") -> dict:
+def _ses_ortami():
+    bilgi, ortam = _oturum_ortami()
+    if ortam:
+        return bilgi, ortam
+    if not bilgi:
+        bilgi = _ogrenci_bilgi()
+    if bilgi:
+        calisma = Path(f"/run/user/{bilgi.pw_uid}")
+        if calisma.is_dir():
+            return bilgi, {
+                "PATH": YOL,
+                "HOME": bilgi.pw_dir,
+                "USER": bilgi.pw_name,
+                "LOGNAME": bilgi.pw_name,
+                "LANG": os.environ.get("LANG") or "tr_TR.UTF-8",
+                "XDG_RUNTIME_DIR": str(calisma),
+                "DBUS_SESSION_BUS_ADDRESS": f"unix:path={calisma}/bus",
+            }
+    return bilgi, None
+
+
+def _ses_komut_calistir(argv: list[str], ortam: dict | None) -> subprocess.CompletedProcess:
+    if ortam:
+        return _calistir(_ogrenci_komutu(argv, ortam))
+    return _calistir(argv)
+
+
+def _ses_oku(ortam: dict | None) -> dict | None:
+    wpctl = _arac("wpctl")
+    if wpctl and ortam:
+        r = _ses_komut_calistir([wpctl, "get-volume", "@DEFAULT_AUDIO_SINK@"], ortam)
+        if r.returncode == 0:
+            es = re.search(r"Volume:\s*([0-9]+(?:\.[0-9]+)?)", r.stdout or "")
+            if es:
+                seviye = max(0, min(150, round(float(es.group(1)) * 100)))
+                return {"arac": "wpctl", "seviye": seviye, "sessiz": "[MUTED]" in (r.stdout or "")}
+    pactl = _arac("pactl")
+    if pactl and ortam:
+        r_vol = _ses_komut_calistir([pactl, "get-sink-volume", "@DEFAULT_SINK@"], ortam)
+        r_mute = _ses_komut_calistir([pactl, "get-sink-mute", "@DEFAULT_SINK@"], ortam)
+        if r_vol.returncode == 0:
+            es = re.search(r"(\d+)%", r_vol.stdout or "")
+            if es:
+                seviye = max(0, min(150, int(es.group(1))))
+                sessiz = "yes" in (r_mute.stdout or "").lower()
+                return {"arac": "pactl", "seviye": seviye, "sessiz": sessiz}
+    amixer = _arac("amixer")
+    if amixer:
+        r = _ses_komut_calistir([amixer, "sget", "Master"], ortam)
+        if r.returncode == 0:
+            es = re.search(r"\[(\d+)%\]", r.stdout or "")
+            if es:
+                seviye = max(0, min(100, int(es.group(1))))
+                sessiz = "[off]" in (r.stdout or "").lower()
+                return {"arac": "amixer", "seviye": seviye, "sessiz": sessiz}
+    return None
+
+
+def _ses_uygula(arac: str, seviye: int | None, sessiz: bool, ortam: dict | None) -> bool:
+    yol = _arac(arac)
+    if not yol:
+        return False
+    if arac == "wpctl":
+        r1 = _ses_komut_calistir([yol, "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if sessiz else "0"], ortam)
+        if seviye is not None:
+            oran = f"{max(0, min(150, int(seviye))) / 100:.2f}"
+            r2 = _ses_komut_calistir([yol, "set-volume", "@DEFAULT_AUDIO_SINK@", oran], ortam)
+            return r1.returncode == 0 and r2.returncode == 0
+        return r1.returncode == 0
+    if arac == "pactl":
+        r1 = _ses_komut_calistir([yol, "set-sink-mute", "@DEFAULT_SINK@", "1" if sessiz else "0"], ortam)
+        if seviye is not None:
+            r2 = _ses_komut_calistir([yol, "set-sink-volume", "@DEFAULT_SINK@", f"{max(0, min(150, int(seviye)))}%"], ortam)
+            return r1.returncode == 0 and r2.returncode == 0
+        return r1.returncode == 0
+    if arac == "amixer":
+        r1 = _ses_komut_calistir([yol, "sset", "Master", "mute" if sessiz else "unmute"], ortam)
+        if seviye is not None:
+            r2 = _ses_komut_calistir([yol, "sset", "Master", f"{max(0, min(100, int(seviye)))}%"], ortam)
+            return r1.returncode == 0 and r2.returncode == 0
+        return r1.returncode == 0
+    return False
+
+
+def _atomik_json_yaz(yol: Path, veri: dict, izin: int = 0o644) -> None:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fd, gecici = tempfile.mkstemp(dir=str(yol.parent), prefix=f".{yol.name}.")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(veri, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    try:
+        os.chmod(gecici, izin)
+    except OSError:
+        pass
+    os.replace(gecici, yol)
+
+
+def ses_kontrol(p: dict | str = "sessiz") -> dict:
     if isinstance(p, str):
-        eylem = p
+        p = {"eylem": p}
+    eylem = (p.get("eylem") or "sessiz").strip().lower()
+    if eylem not in ("sessiz", "kis", "geri"):
+        return {"hata": f"Geçersiz ses eylemi: {eylem}"}
+
+    _, ortam = _ses_ortami()
+    mevcut = _ses_oku(ortam)
+    if not mevcut:
+        return {"tamam": False, "hata": "Ses denetimi için aktif ses oturumu veya aracı (wpctl/pactl/amixer) bulunamadı"}
+
+    arac = mevcut["arac"]
+    if eylem in ("sessiz", "kis"):
+        if not SES_DURUM_YOLU.exists():
+            _atomik_json_yaz(SES_DURUM_YOLU, mevcut, izin=0o644)
+        onceki = mevcut
+        try:
+            if SES_DURUM_YOLU.exists():
+                onceki = json.loads(SES_DURUM_YOLU.read_text(encoding="utf-8"))
+        except Exception:
+            onceki = mevcut
+        if eylem == "sessiz":
+            hedef_seviye, hedef_sessiz = 0, True
+            basarili = _ses_uygula(arac, None, True, ortam)
+            bildirim = "Bilgisayar sesi öğretmen tarafından kapatıldı."
+            mesaj = f"Ses kapatıldı (önceki: %{onceki.get('seviye', mevcut['seviye'])})"
+        else:
+            istenen = max(0, min(100, int(p.get("seviye", 20))))
+            hedef_seviye = istenen
+            hedef_sessiz = istenen == 0
+            basarili = _ses_uygula(arac, hedef_seviye, hedef_sessiz, ortam)
+            bildirim = f"Ses düzeyi %{hedef_seviye} olarak ayarlandı."
+            mesaj = f"Ses %{hedef_seviye} düzeyine kısıldı (önceki: %{onceki.get('seviye', mevcut['seviye'])})"
+        if not basarili:
+            return {"tamam": False, "hata": f"{arac} ile ses değiştirilemedi"}
+        _kullanici_bildir("Ses Kontrolü", bildirim, acil=False, sure_sn=5)
+        return {
+            "tamam": True,
+            "eylem": eylem,
+            "arac": arac,
+            "seviye": hedef_seviye,
+            "sessiz": hedef_sessiz,
+            "onceki": onceki,
+            "mesaj": mesaj,
+        }
+
+    # eylem == "geri"
+    onceki = None
+    if SES_DURUM_YOLU.exists():
+        try:
+            onceki = json.loads(SES_DURUM_YOLU.read_text(encoding="utf-8"))
+        except Exception:
+            onceki = None
+    if isinstance(onceki, dict) and "seviye" in onceki:
+        hedef_seviye = max(0, min(150, int(onceki["seviye"])))
+        hedef_sessiz = bool(onceki.get("sessiz", False))
+        mesaj = f"Ses önceki düzeyine (%{hedef_seviye}) döndürüldü"
     else:
-        eylem = p.get("eylem") or ("kisitla" if p.get("kisitla") else "ac")
+        hedef_seviye = mevcut["seviye"] if mevcut["seviye"] > 0 else 50
+        hedef_sessiz = False
+        mesaj = f"Ses açıldı (%{hedef_seviye})"
 
-    iptables = _arac("iptables")
-    if not iptables:
-        return {"tamam": False, "hata": "iptables bulunamadı", "mesaj": "Güvenlik duvarı aracı bulunamadı"}
+    if not _ses_uygula(arac, hedef_seviye, hedef_sessiz, ortam):
+        return {"tamam": False, "hata": f"{arac} ile ses geri yüklenemedi"}
+    try:
+        if SES_DURUM_YOLU.exists():
+            SES_DURUM_YOLU.unlink()
+    except OSError:
+        pass
+    _kullanici_bildir("Ses Kontrolü", "Ses düzeyi eski haline getirildi.", acil=False, sure_sn=5)
+    return {
+        "tamam": True,
+        "eylem": "geri",
+        "arac": arac,
+        "seviye": hedef_seviye,
+        "sessiz": hedef_sessiz,
+        "onceki": onceki,
+        "mesaj": mesaj,
+    }
 
-    zincir = "PARDUS_LAB_KISIT"
 
-    # Önce mevcut özel zinciri kaldır
-    _calistir([iptables, "-D", "OUTPUT", "-j", zincir])
-    _calistir([iptables, "-F", zincir])
-    _calistir([iptables, "-X", zincir])
+def _tarayicilar() -> dict:
+    return {
+        "chromium": bool(_arac("chromium") or _arac("chromium-browser") or _arac("google-chrome")),
+        "firefox": bool(_arac("firefox-esr") or _arac("firefox")),
+    }
 
-    if eylem == "kisitla":
-        _calistir([iptables, "-N", zincir])
-        _calistir([iptables, "-A", zincir, "-o", "lo", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-d", "10.0.0.0/8", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-d", "172.16.0.0/12", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-d", "192.168.0.0/16", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-d", "224.0.0.0/4", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-d", "255.255.255.255/32", "-j", "ACCEPT"])
-        _calistir([iptables, "-A", zincir, "-j", "REJECT"])
-        _calistir([iptables, "-I", "OUTPUT", "1", "-j", zincir])
-        _kullanici_bildir("İnternet Erişimi", "Dış internet erişimi kısıtlandı. Yerel laboratuvar ağı açıktır.", acil=False)
-        return {"tamam": True, "durum": "kisitli", "mesaj": "Dış internet kısıtlandı (yerel ağ açık)"}
+
+def _chromium_hedef_dizinleri() -> list[Path]:
+    if not CHROMIUM_POLITIKA_DIZINLERI:
+        return []
+    hedefler = [CHROMIUM_POLITIKA_DIZINLERI[0]]
+    for d in CHROMIUM_POLITIKA_DIZINLERI[1:]:
+        if d.exists() or d.parent.parent.exists():
+            hedefler.append(d)
+    return hedefler
+
+
+def _eklenti_meta_oku() -> dict:
+    meta_yol = EKLENTI_KOK / "meta.json"
+    if meta_yol.is_file():
+        try:
+            veri = json.loads(meta_yol.read_text(encoding="utf-8"))
+            if isinstance(veri, dict):
+                return veri
+        except Exception:
+            pass
+    return {}
+
+
+def _firefox_policies_oku() -> dict:
+    if FIREFOX_POLITIKA_YOLU.is_file():
+        try:
+            veri = json.loads(FIREFOX_POLITIKA_YOLU.read_text(encoding="utf-8"))
+            if isinstance(veri, dict):
+                veri.setdefault("policies", {})
+                if isinstance(veri["policies"], dict):
+                    return veri
+        except Exception:
+            pass
+    return {"policies": {}}
+
+
+def _firefox_managed_yaz(gecko_id: str, kural_verisi: dict) -> None:
+    FIREFOX_MANAGED_STORAGE.mkdir(parents=True, exist_ok=True)
+    hedef = FIREFOX_MANAGED_STORAGE / f"{gecko_id}.json"
+    zarf = {
+        "name": gecko_id,
+        "description": "Lab Kaptani internet erisim kisiti kurallari",
+        "type": "storage",
+        "data": kural_verisi,
+    }
+    _atomik_json_yaz(hedef, zarf, izin=0o644)
+
+
+def _atomik_metin_yaz(yol: Path, icerik: str, izin: int = 0o644) -> None:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    fd, gecici = tempfile.mkstemp(dir=str(yol.parent), prefix=f".{yol.name}.")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(icerik)
+    try:
+        os.chmod(gecici, izin)
+    except OSError:
+        pass
+    os.replace(gecici, yol)
+
+
+def _ff_kalip(alan: str) -> list[str]:
+    temiz = str(alan or "").strip().lower().lstrip("*.")
+    if not temiz:
+        return []
+    if temiz == "localhost" or re.match(r"^\d{1,3}(\.\d{1,3}){3}$", temiz):
+        return [f"*://{temiz}/*"]
+    return [f"*://*.{temiz}/*", f"*://{temiz}/*"]
+
+
+def eklenti_yonet(p: dict | str = "durum") -> dict:
+    if isinstance(p, str):
+        p = {"eylem": p}
+    eylem = (p.get("eylem") or "durum").strip().lower()
+    tarayicilar = _tarayicilar()
+
+    if eylem == "durum":
+        meta = _eklenti_meta_oku()
+        return {
+            "tamam": True,
+            "eylem": "durum",
+            "kurulu": bool(meta),
+            "surum": meta.get("surum"),
+            "chromium_ext_id": meta.get("chromium_ext_id"),
+            "firefox_gecko_id": meta.get("firefox_gecko_id") or VARSAYILAN_GECKO_ID,
+            "firefox_imzali": bool(meta.get("firefox_imzali")),
+            "tarayicilar": tarayicilar,
+            "mesaj": (f"Eklenti kurulu (v{meta.get('surum')})" if meta else "Eklenti henüz kurulmamış"),
+        }
+
+    if eylem == "kaldir":
+        meta = _eklenti_meta_oku()
+        gecko_id = (p.get("firefox_gecko_id") or meta.get("firefox_gecko_id") or VARSAYILAN_GECKO_ID).strip()
+
+        for d in CHROMIUM_POLITIKA_DIZINLERI:
+            for dosya_ad in ("pardus-lab-eklenti.json", "pardus-lab-kurallar.json"):
+                hedef = d / dosya_ad
+                try:
+                    if hedef.exists():
+                        hedef.unlink()
+                except OSError:
+                    pass
+
+        try:
+            ms_hedef = FIREFOX_MANAGED_STORAGE / f"{gecko_id}.json"
+            if ms_hedef.exists():
+                ms_hedef.unlink()
+        except OSError:
+            pass
+
+        if FIREFOX_POLITIKA_YOLU.is_file():
+            ff = _firefox_policies_oku()
+            pol = ff.get("policies") or {}
+            if isinstance(pol.get("ExtensionSettings"), dict):
+                pol["ExtensionSettings"].pop(gecko_id, None)
+                if not pol["ExtensionSettings"]:
+                    pol.pop("ExtensionSettings", None)
+            for anahtar in ("WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS"):
+                pol.pop(anahtar, None)
+            if pol:
+                _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
+            else:
+                try:
+                    FIREFOX_POLITIKA_YOLU.unlink()
+                except OSError:
+                    pass
+
+        for kok in FIREFOX_ESR_KOKLER:
+            for alt in (Path("defaults/pref/autoconfig.js"), Path("pardus-lab.cfg")):
+                yol = kok / alt
+                try:
+                    if yol.is_file():
+                        yol.unlink()
+                except OSError:
+                    pass
+
+        try:
+            if EKLENTI_KOK.exists():
+                shutil.rmtree(EKLENTI_KOK, ignore_errors=True)
+        except OSError:
+            pass
+
+        _kullanici_bildir("İnternet Eklentisi", "Tarayıcı internet kısıtı eklentisi kaldırıldı.", acil=False, sure_sn=5)
+        return {
+            "tamam": True,
+            "eylem": "kaldir",
+            "kurulu": False,
+            "tarayicilar": tarayicilar,
+            "mesaj": "Tarayıcı eklentisi ve kısıt politikaları kaldırıldı",
+        }
+
+    if eylem == "kur":
+        gecici_yol = (p.get("gecici_yol") or "").strip()
+        ham_arsiv = None
+        if gecici_yol:
+            gp = Path(gecici_yol)
+            if not gp.is_file():
+                return {"hata": "Aktarılan eklenti paketi bulunamadı"}
+            try:
+                ham_arsiv = gp.read_bytes()
+            finally:
+                try:
+                    if gp.exists():
+                        gp.unlink()
+                except OSError:
+                    pass
+        elif p.get("paket_b64"):
+            try:
+                ham_arsiv = base64.b64decode(p["paket_b64"], validate=True)
+            except Exception:
+                return {"hata": "Eklenti arşivi çözümlenemedi"}
+        else:
+            return {"hata": "Eklenti paket verisi eksik"}
+
+        EKLENTI_KOK.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(EKLENTI_KOK, 0o755)
+        except OSError:
+            pass
+
+        kok_cozulmus = EKLENTI_KOK.resolve()
+        with tarfile.open(fileobj=io.BytesIO(ham_arsiv), mode="r:gz") as tf:
+            for uye in tf.getmembers():
+                if not uye.isfile():
+                    continue
+                temiz_yol = uye.name.lstrip("./")
+                if not temiz_yol or ".." in Path(temiz_yol).parts or Path(temiz_yol).is_absolute():
+                    return {"hata": f"Güvensiz arşiv yolu: {uye.name}"}
+                hedef = (EKLENTI_KOK / temiz_yol).resolve()
+                if kok_cozulmus not in hedef.parents and hedef != kok_cozulmus:
+                    return {"hata": f"Arşiv yolu kapsam dışında: {uye.name}"}
+                hedef.parent.mkdir(parents=True, exist_ok=True)
+                kaynak_f = tf.extractfile(uye)
+                if kaynak_f is None:
+                    continue
+                hedef.write_bytes(kaynak_f.read())
+                try:
+                    os.chmod(hedef, 0o644)
+                except OSError:
+                    pass
+
+        meta = _eklenti_meta_oku()
+        ext_id = meta.get("chromium_ext_id") or ""
+        gecko_id = meta.get("firefox_gecko_id") or VARSAYILAN_GECKO_ID
+        ff_imzali = bool(meta.get("firefox_imzali"))
+        surum = meta.get("surum") or "1.0.0"
+        if not ext_id:
+            return {"hata": "Eklenti meta.json eksik (chromium_ext_id bulunamadı)"}
+
+        # Chromium / Chrome: ExtensionSettings force_installed + DoH kapalı
+        cr_politika = {
+            "ExtensionSettings": {
+                ext_id: {
+                    "installation_mode": "force_installed",
+                    "update_url": f"file://{EKLENTI_KOK}/update.xml",
+                }
+            },
+            "DnsOverHttpsMode": "off",
+        }
+        for d in _chromium_hedef_dizinleri():
+            _atomik_json_yaz(d / "pardus-lab-eklenti.json", cr_politika, izin=0o644)
+
+        # Firefox / Firefox-ESR: policies.json birleştir + imzasızsa AutoConfig ekle
+        ff = _firefox_policies_oku()
+        pol = ff["policies"]
+        ext_ayar = pol.setdefault("ExtensionSettings", {})
+        ext_ayar[gecko_id] = {
+            "installation_mode": "force_installed",
+            "install_url": f"file://{EKLENTI_KOK}/firefox.xpi",
+        }
+        pol["DNSOverHTTPS"] = {"Enabled": False}
+        _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
+
+        if not ff_imzali:
+            for kok in FIREFOX_ESR_KOKLER:
+                if kok.exists() or kok == FIREFOX_ESR_KOKLER[0]:
+                    _atomik_metin_yaz(
+                        kok / "defaults" / "pref" / "autoconfig.js",
+                        'pref("general.config.filename", "pardus-lab.cfg");\n'
+                        'pref("general.config.obscure_value", 0);\n',
+                        izin=0o644,
+                    )
+                    _atomik_metin_yaz(
+                        kok / "pardus-lab.cfg",
+                        '// Lab Kaptani Firefox-ESR yerel eklenti izni\n'
+                        'lockPref("xpinstall.signatures.required", false);\n',
+                        izin=0o644,
+                    )
+
+        ms_dosya = FIREFOX_MANAGED_STORAGE / f"{gecko_id}.json"
+        if not ms_dosya.exists():
+            _firefox_managed_yaz(gecko_id, {"kip": "acik", "profil_adi": "Serbest"})
+
+        _kullanici_bildir("İnternet Eklentisi", f"Lab Kaptanı tarayıcı eklentisi (v{surum}) kuruldu.", acil=False, sure_sn=6)
+        return {
+            "tamam": True,
+            "eylem": "kur",
+            "kurulu": True,
+            "surum": surum,
+            "chromium_ext_id": ext_id,
+            "firefox_gecko_id": gecko_id,
+            "firefox_imzali": ff_imzali,
+            "tarayicilar": tarayicilar,
+            "mesaj": f"Tarayıcı eklentisi (v{surum}) Chromium ve Firefox'a kuruldu",
+        }
+
+    return {"hata": f"Bilinmeyen eklenti eylemi: {eylem}"}
+
+
+def internet(p: dict | str = "kisitla") -> dict:
+    """Tarayıcı eklentisi ve yönetilen tarayıcı politikaları ile internet kısıtını uygular."""
+    if isinstance(p, str):
+        p = {"kisit_kipi": "beyaz_liste" if p == "kisitla" else "acik"}
+
+    gecerli_kipler = ("acik", "kara_liste", "beyaz_liste")
+    if p.get("kisit_kipi") in gecerli_kipler:
+        kip = p["kisit_kipi"]
+    elif p.get("kip") in gecerli_kipler:
+        kip = p["kip"]
+    elif p.get("eylem") == "ac" or p.get("kisitla") is False:
+        kip = "acik"
+    elif p.get("eylem") == "kisitla" or p.get("kisitla") is True:
+        kip = "beyaz_liste"
     else:
-        _kullanici_bildir("İnternet Erişimi", "İnternet erişimi kısıtlaması kaldırıldı.", acil=False)
-        return {"tamam": True, "durum": "acik", "mesaj": "İnternet erişimi serbest bırakıldı"}
+        kip = "kara_liste"
+    meta = _eklenti_meta_oku()
+    ext_id = (meta.get("chromium_ext_id") or p.get("chromium_ext_id") or "").strip()
+    gecko_id = (meta.get("firefox_gecko_id") or p.get("firefox_gecko_id") or VARSAYILAN_GECKO_ID).strip()
+
+    profil_adi = str(p.get("profil_adi") or ("Serbest" if kip == "acik" else "Sınıf Kısıtı"))
+    kategoriler = list(p.get("kategoriler") or [])
+    engelli = [str(x).strip().lower() for x in (p.get("engelli_alanlar") or []) if str(x).strip()]
+    izinli = [str(x).strip().lower() for x in (p.get("izinli_alanlar") or []) if str(x).strip()]
+    harita = dict(p.get("alan_kategori_haritasi") or {})
+    gizli_engelle = bool(p.get("gizli_sekme_engelle", kip != "acik"))
+    sinav_modu = bool(p.get("sinav_modu", False))
+
+    kural_verisi = {
+        "kip": kip,
+        "profil_adi": profil_adi,
+        "kategoriler": kategoriler,
+        "engelli_alanlar": engelli,
+        "izinli_alanlar": izinli,
+        "alan_kategori_haritasi": harita,
+        "okul_adi": str(p.get("okul_adi") or "Lab Kaptanı"),
+        "sinav_modu": sinav_modu,
+        "gizli_sekme_engelle": gizli_engelle,
+        "guncelleme": str(p.get("guncelleme") or int(time.time())),
+        "surum": str(p.get("surum") or meta.get("surum") or "1.0.0"),
+    }
+
+    # 1. Chromium / Chrome yönetilen kural politikası + eklenti 3rdparty depolaması
+    cr_politika: dict = {}
+    if kip == "acik":
+        cr_politika["DnsOverHttpsMode"] = "automatic"
+    else:
+        cr_politika["DnsOverHttpsMode"] = "off"
+        if gizli_engelle:
+            cr_politika["IncognitoModeAvailability"] = 1
+        if kip == "beyaz_liste":
+            cr_politika["URLBlocklist"] = ["*"]
+            cr_politika["URLAllowlist"] = sorted(set(["localhost", "127.0.0.1", "ogretmen.lab", *izinli]))
+        elif engelli:
+            cr_politika["URLBlocklist"] = engelli
+            if izinli:
+                cr_politika["URLAllowlist"] = izinli
+
+    if ext_id:
+        cr_politika["3rdparty"] = {"extensions": {ext_id: kural_verisi}}
+
+    for d in _chromium_hedef_dizinleri():
+        _atomik_json_yaz(d / "pardus-lab-kurallar.json", cr_politika, izin=0o644)
+
+    # 2. Firefox yönetilen depolama + WebsiteFilter politikası
+    _firefox_managed_yaz(gecko_id, kural_verisi)
+    ff = _firefox_policies_oku()
+    pol = ff["policies"]
+    if kip == "acik":
+        pol.pop("WebsiteFilter", None)
+        pol.pop("DisablePrivateBrowsing", None)
+    else:
+        pol["DNSOverHTTPS"] = {"Enabled": False}
+        if gizli_engelle:
+            pol["DisablePrivateBrowsing"] = True
+        else:
+            pol.pop("DisablePrivateBrowsing", None)
+        istisnalar = []
+        for a in ["localhost", "127.0.0.1", "ogretmen.lab", *izinli]:
+            for kalip in _ff_kalip(a):
+                if kalip not in istisnalar:
+                    istisnalar.append(kalip)
+        if kip == "beyaz_liste":
+            pol["WebsiteFilter"] = {"Block": ["<all_urls>"], "Exceptions": istisnalar}
+        else:
+            engeller = []
+            for a in engelli:
+                engeller.extend(_ff_kalip(a))
+            if engeller:
+                pol["WebsiteFilter"] = {"Block": engeller[:950], "Exceptions": istisnalar}
+            else:
+                pol.pop("WebsiteFilter", None)
+
+    if pol:
+        _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
+    elif FIREFOX_POLITIKA_YOLU.is_file():
+        try:
+            FIREFOX_POLITIKA_YOLU.unlink()
+        except OSError:
+            pass
+
+    if kip == "acik":
+        _kullanici_bildir("İnternet Erişimi", "İnternet kısıtlaması kaldırıldı.", acil=False, sure_sn=5)
+        return {
+            "tamam": True,
+            "durum": "acik",
+            "kip": "acik",
+            "profil": profil_adi,
+            "kategoriler": [],
+            "eklenti_kurulu": bool(meta),
+            "mesaj": "İnternet erişimi serbest bırakıldı (tarayıcı politikası güncellendi)",
+        }
+
+    bildirim_metin = (
+        f"Sınav/Beyaz Liste aktif: yalnızca izinli yerel ağ ve portal ({profil_adi}) açıktır."
+        if kip == "beyaz_liste"
+        else f"İnternet kısıtlaması uygulandı: {profil_adi}."
+    )
+    _kullanici_bildir("İnternet Erişimi", bildirim_metin, acil=False, sure_sn=6)
+    return {
+        "tamam": True,
+        "durum": "kisitli",
+        "kip": kip,
+        "profil": profil_adi,
+        "kategoriler": kategoriler,
+        "eklenti_kurulu": bool(meta),
+        "mesaj": f"İnternet kısıtı uygulandı ({profil_adi}; eklenti={'kurulu' if meta else 'yalnız politika'})",
+    }
 
 
 def _masaustu_dizini(ev: str | Path) -> Path:
@@ -956,7 +1520,9 @@ def hosts_ekle(p: dict | str, ad_arg: str | None = None) -> dict:
 ISLEMLER = {
     "ekran_kilit": ekran_kilit,
     "duyuru": duyuru,
+    "ses": ses_kontrol,
     "internet": internet,
+    "eklenti": eklenti_yonet,
     "masaustu_url": masaustu_url,
     "masaustu_dosya": masaustu_dosya,
     "hosts_ekle": hosts_ekle,

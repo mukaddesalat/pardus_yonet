@@ -18,8 +18,8 @@ ARAYUZ = KOK / "uygulama" / "arayuz"
 DEMO = Path(__file__).resolve().parent / "onizleme" / "demo.js"
 HEDEF = KOK / "arayuz-onizleme.html"
 
-BETIK_SIRASI = ["referans.js", "@demo", "ortak.js", "envanter.js", "veyon.js", "islemler.js", "guc.js", "odevler.js",
-                "kayitlar.js", "baslat.js"]
+BETIK_SIRASI = ["referans.js", "@demo", "ortak.js", "harita.js", "internet.js", "envanter.js", "veyon.js", "islemler.js",
+                "guc.js", "odevler.js", "sinavlar.js", "kayitlar.js", "baslat.js"]
 
 SERIT = """<div class="demo-serit" role="note">
   <strong>DEMO — örnek veriler.</strong>
@@ -56,7 +56,7 @@ def uret() -> str:
                   lambda _: f"<style>\n{css}</style>", html)
     html = html.replace("<title>Lab Kaptanı — Pardus Sınıf Yönetimi</title>",
                         '<title>Arayüz Önizlemesi — Lab Kaptanı (DEMO)</title>\n'
-                        '<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.6.0 arayüzünün '
+                        '<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.9.0 arayüzünün '
                         'örnek verili, tek dosyalık etkileşimli önizlemesi.">')
     html = html.replace("<!--ONIZLEME-SERIT-->", SERIT)
     betikler = []

@@ -30,6 +30,9 @@ PAGES = [
     ("10_yazilim_merkezi.png", "#M2-S2", "1366,920", ""),
     ("11_veyon_uzman.png", "#M1-S4", "1366,980", "setTimeout(() => { const p = document.querySelector('#m1s4-uzman-panel'); if (p) { p.open = true; p.scrollIntoView(); } }, 600);"),
     ("12_sistem_yedekleme.png", "#M5-S1", "1366,960", "setTimeout(() => { const s = document.querySelector('#m5s1-yedek-kartlari'); if (s) s.scrollIntoView(); }, 800);"),
+    ("21_sinif_haritasi.png", "#M1-S1", "1366,1080", "setTimeout(() => { const b = document.querySelector('#m1s1-kip-harita'); if (b) b.click(); setTimeout(() => { const d = document.querySelector('[data-ui-id=\"M1-S1-B28\"]'); if (d) d.click(); const u = document.querySelector('#uygulama'), ic = document.querySelector('.icerik'), sf = document.querySelector('#sayfalar'); if (u && ic && sf) { u.style.height = '100vh'; u.style.overflow = 'hidden'; ic.style.height = '100vh'; ic.style.overflow = 'hidden'; sf.style.flex = '1'; sf.style.overflowY = 'auto'; } const h = document.querySelector('#sayfa-M1-S1 .arac-cubugu') || document.querySelector('#m1s1-harita'); if (h) h.scrollIntoView({ block: 'start' }); }, 350); }, 700);"),
+    ("22_internet_kisiti.png", "#M1-S1", "1366,960", "setTimeout(() => { const b = document.querySelector('#m1s1-internet'); if (b) b.click(); }, 700);"),
+    ("23_ders_sonu_sinavi.png", "#M3-S3", "1366,960", ""),
 ]
 
 

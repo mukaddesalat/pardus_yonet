@@ -258,11 +258,12 @@ class TestSinifHizliAraclar:
                 assert sahte_arka.called
                 assert "192.168.10.10\togretmen.lab" in hosts_yolu.read_text(encoding="utf-8")
 
-                html_dosyalar = list(masaustu.glob("*.html"))
+                odev_klasoru = masaustu / "Odevler"
+                html_dosyalar = list(odev_klasoru.glob("*.html"))
                 assert len(html_dosyalar) == 1
                 assert "http://ogretmen.lab:8090/" in html_dosyalar[0].read_text(encoding="utf-8")
 
-                dosyalar = list(masaustu.glob("*.desktop"))
+                dosyalar = list(odev_klasoru.glob("*.desktop"))
                 assert len(dosyalar) == 1
                 desktop_metin = dosyalar[0].read_text(encoding="utf-8")
                 assert "Type=Application" in desktop_metin
@@ -272,7 +273,7 @@ class TestSinifHizliAraclar:
                 b64 = base64.b64encode("Merhaba Sınıf".encode("utf-8")).decode("ascii")
                 r_dosya = uzak_sinif.masaustu_dosya("calisma_notu.txt", b64)
                 assert r_dosya["tamam"] is True
-                hedef = masaustu / "calisma_notu.txt"
+                hedef = odev_klasoru / "calisma_notu.txt"
                 assert hedef.exists()
                 assert hedef.read_text(encoding="utf-8") == "Merhaba Sınıf"
 

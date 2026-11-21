@@ -42,8 +42,31 @@ function boyutMetni(bayt) {
   return `${bayt} bayt`;
 }
 
+let benBilgisi = null;
+let aktifSinav = null;
+let aktifSinavOturum = null;
+let aktifSorular = [];
+let aktifCevaplar = {};
+let aktifSoruIndeks = 0;
+let sinavSayacZamanlayici = null;
+let kalanSaniye = 0;
+let sinavTeslimEdiliyor = false;
+let soruMetinZamanlayici = null;
+let sonOdakOlayZamani = 0;
+
 function goster(bolum) {
-  for (const ad of ["giris", "liste", "odev"]) $(`#${ad}`).classList.toggle("gizli", ad !== bolum);
+  for (const ad of ["giris", "liste", "odev", "sinav-liste", "sinav-ekrani", "sinav-sonuc"]) {
+    $(`#${ad}`).classList.toggle("gizli", ad !== bolum);
+  }
+  const giriste = bolum === "giris";
+  const sinavIcinde = bolum === "sinav-ekrani";
+  const pinModu = Boolean(benBilgisi && benBilgisi.sinav_kapsam);
+  $("#portal-sekmeler").classList.toggle("gizli", giriste || sinavIcinde || pinModu);
+  if (!giriste) {
+    const odevAktif = bolum === "liste" || bolum === "odev";
+    $("#sekme-odevler").classList.toggle("aktif", odevAktif);
+    $("#sekme-sinavlar").classList.toggle("aktif", !odevAktif);
+  }
 }
 
 function bilgi(metin) {
@@ -103,10 +126,22 @@ $("#giris-formu").addEventListener("submit", async (olay) => {
 });
 
 function girisYapildi(ben) {
+  benBilgisi = ben;
   $("#kimlik-metin").textContent = `${ben.ad_soyad} · ${ben.sinif} · ${ben.numara}`;
   $("#kimlik").classList.remove("gizli");
   bilgi("");
   sonEtkinlik = Date.now();
+  if (ben.sinav_kapsam) {
+    sinavlariYukle(true);
+    if (typeof suremiKontrol === "function") suremiKontrol();
+    return;
+  }
+  sinavRozetiniGuncelle();
+  if (window.location.hash === "#sinav") {
+    sinavlariYukle(false);
+    if (typeof suremiKontrol === "function") suremiKontrol();
+    return;
+  }
   listeyiYukle().then(suremiKontrol);
 }
 
@@ -130,28 +165,38 @@ function oturumBitti(mesaj) {
 function temizleYerel() {
   try { sessionStorage.removeItem(SURUP_ANAHTARI); } catch (_) { /* depolama kapalı */ }
   odevler = []; odev = null; secim = []; gonderim = null;
+  sinavDurumunuSifirla();
+  benBilgisi = null;
   $("#odev-kartlari").replaceChildren();
   $("#gecmis").replaceChildren();
   $("#secim-tablo tbody").replaceChildren();
   $("#makbuz-bilgi").replaceChildren();
+  $("#sinav-kartlari").replaceChildren();
+  $("#s-harita").replaceChildren();
+  $("#s-soru-alani").replaceChildren();
+  $("#ss-detay").replaceChildren();
+  $("#sinav-rozet").classList.add("gizli");
   $("#kimlik-metin").textContent = "";
 }
 
 $("#cikis").addEventListener("click", () => cikisYap("Çıkış yapıldı."));
 
-/* Hareketsizlik: yükleme sürmüyorsa oturum kapatılır. */
+/* Hareketsizlik: yükleme veya aktif sınav sürmüyorsa oturum kapatılır. */
 for (const olay of ["click", "keydown", "mousemove", "touchstart", "dragover"]) {
   document.addEventListener(olay, () => { sonEtkinlik = Date.now(); }, { passive: true });
 }
 setInterval(() => {
   const girisli = !$("#kimlik").classList.contains("gizli");
-  if (girisli && !gonderim && Date.now() - sonEtkinlik > BOSTA_SINIRI_MS) {
+  if (girisli && !gonderim && !aktifSinavOturum && Date.now() - sonEtkinlik > BOSTA_SINIRI_MS) {
     cikisYap("Uzun süre işlem yapılmadığı için oturum kapatıldı.");
   }
 }, 30000);
 
 window.addEventListener("beforeunload", (olay) => {
-  if (gonderim) { olay.preventDefault(); olay.returnValue = ""; }
+  if (gonderim || (aktifSinavOturum && !$("#sinav-ekrani").classList.contains("gizli"))) {
+    olay.preventDefault();
+    olay.returnValue = "";
+  }
 });
 
 /* ---- ödev listesi ---- */
@@ -194,6 +239,556 @@ $("#geri").addEventListener("click", () => {
   if (gonderim) { bilgi("Gönderim sürüyor; önce bitmesini bekleyin veya iptal edin."); return; }
   listeyiYukle();
 });
+
+/* ---- giriş sekmeleri, sınav PIN girişi ve sınav modülü ---- */
+
+async function sinavApi(yol, yontem = "GET", govde = undefined) {
+  const secenek = {
+    method: yontem,
+    headers: { "X-Odev": "1" },
+  };
+  if (govde !== undefined) {
+    secenek.headers["Content-Type"] = "application/json";
+    secenek.body = JSON.stringify(govde);
+  }
+  const yanit = await fetch(yol, secenek);
+  const metin = await yanit.text();
+  let veri = {};
+  if (metin) {
+    try { veri = JSON.parse(metin); } catch (_) { veri = { detail: metin }; }
+  }
+  if (!yanit.ok) {
+    if (yanit.status === 401 && !yol.startsWith("/api/sinav-giris")) {
+      oturumBitti(veri.detail);
+    }
+    const hata = new Error(veri.detail || `Sunucu hatası (${yanit.status})`);
+    hata.durum = yanit.status;
+    throw hata;
+  }
+  return veri;
+}
+
+function sgSinifEsitle() {
+  const kaynak = $("#g-sinif");
+  const hedef = $("#sg-sinif");
+  if (!kaynak || !hedef) return;
+  const onceki = hedef.value;
+  hedef.replaceChildren(...Array.from(kaynak.options).map((o) => o.cloneNode(true)));
+  if (onceki) hedef.value = onceki;
+}
+
+const _sinifIzleyici = new MutationObserver(sgSinifEsitle);
+if ($("#g-sinif")) _sinifIzleyici.observe($("#g-sinif"), { childList: true });
+sgSinifEsitle();
+
+function girisSekmeSec(mod) {
+  const pinMod = mod === "pin";
+  $("#tab-giris-kod").classList.toggle("aktif", !pinMod);
+  $("#tab-giris-kod").setAttribute("aria-selected", String(!pinMod));
+  $("#tab-giris-pin").classList.toggle("aktif", pinMod);
+  $("#tab-giris-pin").setAttribute("aria-selected", String(pinMod));
+  $("#giris-kod-panel").classList.toggle("gizli", pinMod);
+  $("#giris-pin-panel").classList.toggle("gizli", !pinMod);
+  $("#giris-hata").textContent = "";
+  if (pinMod) sgSinifEsitle();
+}
+
+$("#tab-giris-kod").addEventListener("click", () => girisSekmeSec("kod"));
+$("#tab-giris-pin").addEventListener("click", () => girisSekmeSec("pin"));
+
+$("#sinav-giris-formu").addEventListener("submit", async (olay) => {
+  olay.preventDefault();
+  $("#giris-hata").textContent = "";
+  try {
+    await sinavApi("/api/sinav-giris", "POST", {
+      sinif_id: $("#sg-sinif").value,
+      numara: $("#sg-numara").value.trim(),
+      pin: $("#sg-pin").value.trim(),
+    });
+    $("#sg-pin").value = "";
+    $("#sg-numara").value = "";
+    girisYapildi(await sinavApi("/api/ben", "GET"));
+  } catch (hata) {
+    $("#sg-pin").value = "";
+    $("#giris-hata").textContent = hata.message;
+  }
+});
+
+$("#sekme-odevler").addEventListener("click", () => listeyiYukle());
+$("#sekme-sinavlar").addEventListener("click", () => sinavlariYukle(false));
+
+function sinavDurumunuSifirla() {
+  if (sinavSayacZamanlayici) { clearInterval(sinavSayacZamanlayici); sinavSayacZamanlayici = null; }
+  if (soruMetinZamanlayici) { clearTimeout(soruMetinZamanlayici); soruMetinZamanlayici = null; }
+  aktifSinav = null;
+  aktifSinavOturum = null;
+  aktifSorular = [];
+  aktifCevaplar = {};
+  aktifSoruIndeks = 0;
+  kalanSaniye = 0;
+  sinavTeslimEdiliyor = false;
+  $("#s-odak-uyari").classList.add("gizli");
+}
+
+async function sinavRozetiniGuncelle() {
+  try {
+    const liste = await sinavApi("/api/sinavlar", "GET");
+    const acikSay = liste.filter((s) => s.durum === "aktif" && (!s.oturum || s.oturum.durum === "devam")).length;
+    const rozet = $("#sinav-rozet");
+    rozet.textContent = String(acikSay);
+    rozet.classList.toggle("gizli", acikSay === 0);
+  } catch (_) { /* yoksay */ }
+}
+
+async function sinavlariYukle(tekKapsamOtoAc = false) {
+  sinavDurumunuSifirla();
+  goster("sinav-liste");
+  bilgi("");
+  let liste = [];
+  try {
+    liste = await sinavApi("/api/sinavlar", "GET");
+  } catch (hata) {
+    bilgi(hata.message);
+    return;
+  }
+  const acikSay = liste.filter((s) => s.durum === "aktif" && (!s.oturum || s.oturum.durum === "devam")).length;
+  $("#sinav-rozet").textContent = String(acikSay);
+  $("#sinav-rozet").classList.toggle("gizli", acikSay === 0);
+
+  if (tekKapsamOtoAc && liste.length === 1 && (liste[0].durum === "aktif" || liste[0].oturum)) {
+    await sinavAc(liste[0].id);
+    return;
+  }
+
+  const kap = $("#sinav-kartlari");
+  kap.replaceChildren();
+  $("#sinav-liste-bos").classList.toggle("gizli", liste.length > 0);
+  for (const s of liste) {
+    const kart = document.createElement("button");
+    kart.type = "button";
+    kart.className = "odev-karti";
+    const baslik = document.createElement("strong");
+    baslik.textContent = s.baslik;
+    const ozet = document.createElement("span");
+    ozet.textContent = `${s.soru_sayisi} soru · ${s.sure_dk} dakika${s.aciklama ? ` — ${s.aciklama}` : ""}`;
+    const durum = document.createElement("span");
+    if (s.oturum && s.oturum.durum !== "devam") {
+      durum.className = "rozet iyi";
+      durum.textContent = s.oturum.toplam_puan !== null
+        ? `Tamamlandı · Puan: ${s.oturum.toplam_puan} / ${s.oturum.azami_puan}`
+        : `Tamamlandı (${s.oturum.teslim_zamani || "Teslim edildi"})`;
+    } else if (s.oturum && s.oturum.durum === "devam") {
+      durum.className = "rozet";
+      durum.textContent = "Devam ediyor — Kaldığın yerden aç";
+    } else {
+      durum.className = "rozet notr";
+      durum.textContent = "Hazır — Sınava Başla";
+    }
+    kart.append(baslik, ozet, durum);
+    kart.addEventListener("click", () => sinavAc(s.id));
+    kap.append(kart);
+  }
+}
+
+async function sinavAc(sinavId) {
+  bilgi("");
+  let yanit;
+  try {
+    yanit = await sinavApi(`/api/sinavlar/${sinavId}/baslat`, "POST", {});
+  } catch (hata) {
+    bilgi(hata.message);
+    return;
+  }
+  if (yanit.tamamlandi) {
+    sinavSonucuGoster(yanit.sonuc);
+    return;
+  }
+  sinavDurumunuSifirla();
+  aktifSinav = yanit.sinav;
+  aktifSinavOturum = yanit.oturum_id;
+  aktifSorular = yanit.sorular || [];
+  aktifCevaplar = yanit.cevaplar || {};
+  aktifSoruIndeks = 0;
+  kalanSaniye = yanit.kalan_sn || 0;
+
+  goster("sinav-ekrani");
+  $("#s-baslik").textContent = aktifSinav.baslik;
+  $("#s-bilgi").textContent = [
+    aktifSinav.aciklama || "",
+    aktifSinav.odak_takibi ? "Ekran odağı takip ediliyor." : "",
+  ].filter(Boolean).join(" · ");
+  $("#s-kayit-durum").textContent = "Hazır";
+  $("#s-teslim").disabled = false;
+
+  sinavSayaciBaslat();
+  sinavHaritasiCiz();
+  sinavSorusuCiz(0);
+}
+
+function sinavSayaciBaslat() {
+  const gosterge = $("#s-sayac");
+  const guncelle = () => {
+    const dk = Math.floor(kalanSaniye / 60);
+    const sn = kalanSaniye % 60;
+    gosterge.textContent = `${String(dk).padStart(2, "0")}:${String(sn).padStart(2, "0")}`;
+    gosterge.classList.toggle("sayac-uyari", kalanSaniye <= 120);
+  };
+  guncelle();
+  sinavSayacZamanlayici = setInterval(() => {
+    if (kalanSaniye <= 0) {
+      clearInterval(sinavSayacZamanlayici);
+      sinavSayacZamanlayici = null;
+      sinaviTeslimEt(true);
+      return;
+    }
+    kalanSaniye -= 1;
+    guncelle();
+  }, 1000);
+}
+
+function soruCevapliMi(q) {
+  const v = aktifCevaplar[q.id];
+  if (v === null || v === undefined) return false;
+  if (q.tur === "tek_secim") return v !== "";
+  if (q.tur === "cok_secim") return Array.isArray(v) && v.length > 0;
+  if (q.tur === "dogru_yanlis") return v === true || v === false;
+  if (q.tur === "eslestirme") {
+    return typeof v === "object" && Object.values(v).some((x) => String(x || "").trim() !== "");
+  }
+  return String(v).trim().length > 0;
+}
+
+function sinavHaritasiCiz() {
+  const kap = $("#s-harita");
+  kap.replaceChildren();
+  aktifSorular.forEach((q, idx) => {
+    const dugme = document.createElement("button");
+    dugme.type = "button";
+    dugme.className = "soru-pil";
+    if (soruCevapliMi(q)) dugme.classList.add("cevapli");
+    if (idx === aktifSoruIndeks) dugme.classList.add("aktif");
+    dugme.textContent = String(idx + 1);
+    dugme.addEventListener("click", () => soruDegistir(idx));
+    kap.append(dugme);
+  });
+}
+
+let bekleyenKayitBilgisi = null;
+
+function bekleyenKaydiGonder() {
+  if (soruMetinZamanlayici && bekleyenKayitBilgisi) {
+    clearTimeout(soruMetinZamanlayici);
+    soruMetinZamanlayici = null;
+    const { soruId, deger } = bekleyenKayitBilgisi;
+    bekleyenKayitBilgisi = null;
+    cevabiSunucuyaYaz(soruId, deger);
+  }
+}
+
+function soruDegistir(yeniIdx) {
+  if (yeniIdx < 0 || yeniIdx >= aktifSorular.length) return;
+  bekleyenKaydiGonder();
+  sinavSorusuCiz(yeniIdx);
+}
+
+async function cevabiSunucuyaYaz(soruId, deger) {
+  if (!aktifSinavOturum) return;
+  $("#s-kayit-durum").textContent = "Kaydediliyor…";
+  try {
+    await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/cevap`, "PUT", {
+      soru_id: soruId,
+      cevap: deger,
+    });
+    $("#s-kayit-durum").textContent = "✓ Kaydedildi";
+  } catch (hata) {
+    $("#s-kayit-durum").textContent = "⚠ Kayıt hatası";
+    if (hata.durum === 409 && aktifSinav) {
+      bilgi(hata.message);
+      await sinavAc(aktifSinav.id);
+    }
+  }
+}
+
+function cevabiKaydet(soruId, deger, gecikmeli = false) {
+  aktifCevaplar[soruId] = deger;
+  sinavHaritasiCiz();
+  if (soruMetinZamanlayici) clearTimeout(soruMetinZamanlayici);
+  if (gecikmeli) {
+    $("#s-kayit-durum").textContent = "Yazılıyor…";
+    bekleyenKayitBilgisi = { soruId, deger };
+    soruMetinZamanlayici = setTimeout(() => {
+      soruMetinZamanlayici = null;
+      bekleyenKayitBilgisi = null;
+      cevabiSunucuyaYaz(soruId, deger);
+    }, 400);
+  } else {
+    bekleyenKayitBilgisi = null;
+    cevabiSunucuyaYaz(soruId, deger);
+  }
+}
+
+const SORU_TUR_ETIKET = {
+  tek_secim: "Tek Seçim",
+  cok_secim: "Çoklu Seçim",
+  dogru_yanlis: "Doğru / Yanlış",
+  kisa_cevap: "Kısa Cevap",
+  eslestirme: "Eşleştirme",
+  acik_uclu: "Açık Uçlu",
+};
+
+function sinavSorusuCiz(idx) {
+  aktifSoruIndeks = idx;
+  const q = aktifSorular[idx];
+  const kap = $("#s-soru-alani");
+  kap.replaceChildren();
+  if (!q) return;
+
+  $("#s-onceki").disabled = idx === 0;
+  $("#s-sonraki").disabled = idx >= aktifSorular.length - 1;
+  $("#s-ilerleme-metin").textContent = `Soru ${idx + 1} / ${aktifSorular.length}`;
+  sinavHaritasiCiz();
+
+  const baslik = document.createElement("div");
+  baslik.className = "soru-baslik-satir";
+  const no = document.createElement("strong");
+  no.textContent = `Soru ${idx + 1}`;
+  const rozet = document.createElement("span");
+  rozet.className = "rozet notr";
+  rozet.textContent = `${SORU_TUR_ETIKET[q.tur] || q.tur} · ${q.puan} puan`;
+  baslik.append(no, rozet);
+  kap.append(baslik);
+
+  const metin = document.createElement("div");
+  metin.className = "soru-metin";
+  metin.textContent = q.metin;
+  kap.append(metin);
+
+  if (q.kod_blogu) {
+    const pre = document.createElement("pre");
+    pre.className = "soru-kod";
+    pre.textContent = q.kod_blogu;
+    kap.append(pre);
+  }
+
+  if (q.gorsel_adi && aktifSinav) {
+    const img = document.createElement("img");
+    img.className = "soru-gorsel";
+    img.alt = `Soru ${idx + 1} görseli`;
+    img.src = `/api/sinav-gorsel/${encodeURIComponent(aktifSinav.id)}/${encodeURIComponent(q.gorsel_adi)}`;
+    kap.append(img);
+  }
+
+  const kayitli = aktifCevaplar[q.id];
+
+  if (q.tur === "tek_secim") {
+    const liste = document.createElement("div");
+    liste.className = "secenek-listesi";
+    for (const sec of (q.secenekler_sirali || [])) {
+      const etiket = document.createElement("label");
+      etiket.className = "secenek-oge";
+      const girdi = document.createElement("input");
+      girdi.type = "radio";
+      girdi.name = `soru-${q.id}`;
+      girdi.value = String(sec.indeks);
+      girdi.checked = kayitli !== null && kayitli !== undefined && Number(kayitli) === sec.indeks;
+      girdi.addEventListener("change", () => cevabiKaydet(q.id, sec.indeks, false));
+      const span = document.createElement("span");
+      span.textContent = sec.metin;
+      etiket.append(girdi, span);
+      liste.append(etiket);
+    }
+    kap.append(liste);
+  } else if (q.tur === "cok_secim") {
+    const secilenKume = new Set(Array.isArray(kayitli) ? kayitli.map(Number) : []);
+    const liste = document.createElement("div");
+    liste.className = "secenek-listesi";
+    for (const sec of (q.secenekler_sirali || [])) {
+      const etiket = document.createElement("label");
+      etiket.className = "secenek-oge";
+      const girdi = document.createElement("input");
+      girdi.type = "checkbox";
+      girdi.value = String(sec.indeks);
+      girdi.checked = secilenKume.has(sec.indeks);
+      girdi.addEventListener("change", () => {
+        const guncel = Array.from(liste.querySelectorAll("input:checked")).map((x) => Number(x.value));
+        cevabiKaydet(q.id, guncel, false);
+      });
+      const span = document.createElement("span");
+      span.textContent = sec.metin;
+      etiket.append(girdi, span);
+      liste.append(etiket);
+    }
+    kap.append(liste);
+  } else if (q.tur === "dogru_yanlis") {
+    const liste = document.createElement("div");
+    liste.className = "secenek-listesi";
+    for (const [val, yazi] of [[true, "Doğru"], [false, "Yanlış"]]) {
+      const etiket = document.createElement("label");
+      etiket.className = "secenek-oge";
+      const girdi = document.createElement("input");
+      girdi.type = "radio";
+      girdi.name = `soru-${q.id}`;
+      girdi.checked = kayitli === val;
+      girdi.addEventListener("change", () => cevabiKaydet(q.id, val, false));
+      const span = document.createElement("span");
+      span.textContent = yazi;
+      etiket.append(girdi, span);
+      liste.append(etiket);
+    }
+    kap.append(liste);
+  } else if (q.tur === "kisa_cevap") {
+    const girdi = document.createElement("input");
+    girdi.type = "text";
+    girdi.className = "sinav-girdi";
+    girdi.placeholder = "Cevabınızı buraya yazın…";
+    girdi.value = typeof kayitli === "string" ? kayitli : "";
+    girdi.addEventListener("input", () => cevabiKaydet(q.id, girdi.value, true));
+    girdi.addEventListener("change", () => cevabiKaydet(q.id, girdi.value, false));
+    kap.append(girdi);
+  } else if (q.tur === "eslestirme") {
+    const mevcut = kayitli && typeof kayitli === "object" ? { ...kayitli } : {};
+    const tablo = document.createElement("div");
+    tablo.className = "eslestirme-tablo";
+    const sollar = q.sol_listesi || [];
+    const saglar = q.sag_listesi || [];
+    sollar.forEach((solMetin, sira) => {
+      const satir = document.createElement("div");
+      satir.className = "eslestirme-satir";
+      const solSpan = document.createElement("span");
+      solSpan.textContent = solMetin;
+      const secimKutusu = document.createElement("select");
+      secimKutusu.className = "sinav-girdi";
+      const bos = document.createElement("option");
+      bos.value = "";
+      bos.textContent = "-- Seçiniz --";
+      secimKutusu.append(bos);
+      for (const sagMetin of saglar) {
+        const opt = document.createElement("option");
+        opt.value = sagMetin;
+        opt.textContent = sagMetin;
+        secimKutusu.append(opt);
+      }
+      secimKutusu.value = mevcut[String(sira)] || "";
+      secimKutusu.addEventListener("change", () => {
+        mevcut[String(sira)] = secimKutusu.value;
+        cevabiKaydet(q.id, { ...mevcut }, false);
+      });
+      satir.append(solSpan, secimKutusu);
+      tablo.append(satir);
+    });
+    kap.append(tablo);
+  } else if (q.tur === "acik_uclu") {
+    const alan = document.createElement("textarea");
+    alan.className = "sinav-acik-uclu";
+    alan.placeholder = "Yanıtınızı veya kodunuzu buraya yazın…";
+    alan.value = typeof kayitli === "string" ? kayitli : "";
+    alan.addEventListener("input", () => cevabiKaydet(q.id, alan.value, true));
+    alan.addEventListener("change", () => cevabiKaydet(q.id, alan.value, false));
+    kap.append(alan);
+  }
+}
+
+$("#s-onceki").addEventListener("click", () => soruDegistir(aktifSoruIndeks - 1));
+$("#s-sonraki").addEventListener("click", () => soruDegistir(aktifSoruIndeks + 1));
+$("#s-teslim").addEventListener("click", () => sinaviTeslimEt(false));
+$("#ss-listeye-don").addEventListener("click", () => sinavlariYukle(false));
+
+async function sinaviTeslimEt(otomatik = false) {
+  if (!aktifSinavOturum || sinavTeslimEdiliyor) return;
+  bekleyenKaydiGonder();
+  if (!otomatik) {
+    const bosSay = aktifSorular.filter((q) => !soruCevapliMi(q)).length;
+    const onayMetni = bosSay > 0
+      ? `${bosSay} sorunuz henüz boş görünüyor. Yine de sınavı bitirip teslim etmek istiyor musunuz?`
+      : "Sınavı bitirip cevaplarınızı teslim etmek istediğinize emin misiniz?";
+    if (!window.confirm(onayMetni)) return;
+  }
+  sinavTeslimEdiliyor = true;
+  $("#s-teslim").disabled = true;
+  try {
+    const sonuc = await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/teslim`, "POST", {});
+    sinavDurumunuSifirla();
+    sinavSonucuGoster(sonuc);
+  } catch (hata) {
+    sinavTeslimEdiliyor = false;
+    $("#s-teslim").disabled = false;
+    bilgi(hata.message);
+  }
+}
+
+async function odakKaybiBildir(tur, detay = "") {
+  if (!aktifSinavOturum || !aktifSinav || !aktifSinav.odak_takibi) return;
+  if ($("#sinav-ekrani").classList.contains("gizli") || sinavTeslimEdiliyor) return;
+  const simdi = Date.now();
+  if (simdi - sonOdakOlayZamani < 2000) return;
+  sonOdakOlayZamani = simdi;
+  try {
+    const yanit = await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/olay`, "POST", { tur, detay });
+    $("#s-odak-sayi").textContent = String(yanit.odak_kaybi || 1);
+    $("#s-odak-uyari").classList.remove("gizli");
+  } catch (_) { /* yoksay */ }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) odakKaybiBildir("sekme_gizlendi", "Sekme gizlendi");
+});
+window.addEventListener("blur", () => {
+  odakKaybiBildir("odak_kaybi", "Pencere odağı kaybedildi");
+});
+
+function cevabiBicimlendir(s) {
+  const c = s.ogrenci_cevabi;
+  if (c === null || c === undefined || c === "") return "Boş";
+  if (s.tur === "tek_secim" && Array.isArray(s.secenekler)) return s.secenekler[Number(c)] || String(c);
+  if (s.tur === "cok_secim" && Array.isArray(c) && Array.isArray(s.secenekler)) {
+    return c.map((i) => s.secenekler[Number(i)] || i).join(", ") || "Boş";
+  }
+  if (s.tur === "dogru_yanlis") return c ? "Doğru" : "Yanlış";
+  if (typeof c === "object") return JSON.stringify(c);
+  return String(c);
+}
+
+function sinavSonucuGoster(sonuc) {
+  sinavDurumunuSifirla();
+  goster("sinav-sonuc");
+  $("#ss-baslik").textContent = sonuc.baslik ? `${sonuc.baslik} — Teslim Alındı` : "Sınav Teslim Edildi";
+  $("#ss-mesaj").textContent = sonuc.puan_gorunur
+    ? `Teslim zamanı: ${sonuc.teslim_zamani || "-"}.${sonuc.bekleyen_acik_uclu > 0 ? ` (${sonuc.bekleyen_acik_uclu} açık uçlu soru öğretmen değerlendirmesi bekliyor.)` : ""}`
+    : `Cevaplarınız güvenle kaydedildi (${sonuc.teslim_zamani || "-"}). Öğretmeniniz sonuçları açıkladığında puanınızı görebilirsiniz.`;
+
+  $("#ss-puan-kutu").classList.toggle("gizli", !sonuc.puan_gorunur);
+  if (sonuc.puan_gorunur) {
+    $("#ss-puan-deger").textContent = `${sonuc.toplam_puan ?? 0} / ${sonuc.azami_puan ?? 0}`;
+    $("#ss-puan-alt").textContent = sonuc.bekleyen_acik_uclu > 0
+      ? `Not: ${sonuc.bekleyen_acik_uclu} açık uçlu soru henüz puanlanmadı.`
+      : "Otomatik değerlendirme tamamlandı.";
+  }
+
+  const detayKap = $("#ss-detay");
+  detayKap.replaceChildren();
+  const detayVar = Boolean(sonuc.detay_gorunur && Array.isArray(sonuc.sorular));
+  detayKap.classList.toggle("gizli", !detayVar);
+  if (detayVar) {
+    for (const s of sonuc.sorular) {
+      const kart = document.createElement("div");
+      kart.className = "sonuc-soru";
+      if (s.dogru_mu === 1) kart.classList.add("dogru");
+      else if (s.dogru_mu === 0) kart.classList.add("yanlis");
+      const baslik = document.createElement("strong");
+      baslik.textContent = `Soru ${s.no}: ${s.metin}`;
+      const satir = document.createElement("p");
+      satir.className = "ipucu";
+      satir.textContent = `Cevabınız: ${cevabiBicimlendir(s)} · Puan: ${s.alinan_puan ?? "Bekliyor"} / ${s.azami_puan}`;
+      kart.append(baslik, satir);
+      if (s.ogretmen_notu) {
+        const notP = document.createElement("p");
+        notP.textContent = `Öğretmen notu: ${s.ogretmen_notu}`;
+        kart.append(notP);
+      }
+      detayKap.append(kart);
+    }
+  }
+}
 
 /* ---- ödev sayfası ---- */
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erişim Kısıtlandı — Lab Kaptanı</title>
+<link rel="stylesheet" href="engellendi.css">
+</head>
+<body>
+  <main class="kart">
+    <div class="ikon" aria-hidden="true">🛡️</div>
+    <p id="okul-ad" class="okul">Lab Kaptanı — Bilgisayar Laboratuvarı</p>
+    <h1>Bu Siteye Erişim Öğretmen Tarafından Kısıtlandı</h1>
+    <p id="aciklama" class="aciklama">Ders veya sınav sırasında belirlenen internet erişim politikası nedeniyle bu adrese şu anda ulaşılamaz.</p>
+    <dl class="detay">
+      <dt>Engellenen Adres</dt><dd id="alan" class="mono">—</dd>
+      <dt>Kategori / Neden</dt><dd id="kategori">—</dd>
+      <dt>Aktif Profil</dt><dd id="profil">—</dd>
+    </dl>
+    <div id="sinav-notu" class="sinav-uyari" hidden>
+      📝 <strong>Sınav Kilidi Aktif:</strong> Yalnızca sınav portalına (<code>ogretmen.lab:8090</code>) erişime izin verilmektedir.
+    </div>
+    <div class="dugmeler">
+      <button id="btn-geri" type="button" class="birincil">← Geri Dön</button>
+      <a id="btn-portal" href="http://ogretmen.lab:8090/" class="ikincil">📚 Öğrenci Portalına Git</a>
+    </div>
+  </main>
+  <script src="engellendi.js"></script>
+</body>
+</html>

@@ -376,7 +376,7 @@
       sudo: true, yerlesik: true },
   ];
 
-  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.6.0 · DEMO",
+  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.9.0 · DEMO",
     okul: demoOkul, ogretmen: demoOgretmenler[0], ogretmenler_ozet: demoOgretmenler }));
   yol("POST", "/api/cikis", () => { throw new Hata(409, "DEMO: önizlemede çıkış yapılmaz."); });
   yol("GET", "/api/cihazlar", () => cihazlar.map(gorunumu));
@@ -984,16 +984,16 @@
   yol("GET", "/api/isler", () => [...gecmis].reverse().map((k) => { isIlerlet(k); const { hedefler, parametreler, ...ust } = disa(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...ust }; }));
   yol("GET", "/api/isler/(\\w+)", (_, [id]) => { const k = isler.get(id); if (!k) throw new Hata(404, "İş bulunamadı"); isIlerlet(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...disa(k) }; });
   yol("POST", "/api/isler/(\\w+)/iptal", (_, [id]) => { const k = isler.get(id); if (!k || k.durum !== "calisiyor") throw new Hata(409, "İş çalışmıyor veya zaten bitti"); k._iptal = true; return { tamam: true, not: "İptal, güvenli noktada durdurur; başlamış adımları geri almaz" }; });
-  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.8.2 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
+  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.9.0 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
   yol("POST", "/api/ayarlar", (g) => { saklama = g.saklama_adedi; return { saklama_adedi: saklama }; });
 
   let demoSistemYedekler = [
     {
-      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.8.0.tar.gz",
+      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.9.0.tar.gz",
       boyut: 19450880,
       sha256: "da8ed4ce9e6e9170c47dfaa2f412abcc4b6dc7c04ce5ed3166cb575a9c38742f",
       olusturma_zamani: "2026-11-07T16:00:00+03:00",
-      uygulama_surumu: "0.8.0",
+      uygulama_surumu: "0.9.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: "Dönem başı tam sistem ve taşıma yedeği (.deb + yedekten-kur.sh dahil)",
       secenekler: { deb_dahil: true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -1001,7 +1001,7 @@
     },
   ];
   const demoSistemOzeti = () => ({
-    uygulama_surumu: "0.8.0",
+    uygulama_surumu: "0.9.0",
     okul_adi: demoOkul.ad,
     cihaz_sayisi: cihazlar.length,
     ogretmen_sayisi: demoOgretmenler.length,
@@ -1014,17 +1014,17 @@
     galeri_gorsel_sayisi: 3,
     deb_hazir: true,
     deb_uretilebilir: true,
-    deb_paketi: "pardus-sinif-yonetimi_0.8.0_amd64.deb",
+    deb_paketi: "pardus-sinif-yonetimi_0.9.0_amd64.deb",
     deb_boyut: 18830608,
   });
   yol("GET", "/api/sistem-yedek", () => ({ sistem: demoSistemOzeti(), yedekler: demoSistemYedekler }));
   yol("POST", "/api/sistem-yedek/olustur", (g) => {
     const yeni = {
-      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.8.0.tar.gz`,
+      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.9.0.tar.gz`,
       boyut: g && g.deb_dahil === false ? 620400 : 19450880,
       sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       olusturma_zamani: new Date().toISOString(),
-      uygulama_surumu: "0.8.0",
+      uygulama_surumu: "0.9.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: (g && g.aciklama) || "DEMO Tam Sistem Yedeği",
       secenekler: { deb_dahil: g ? g.deb_dahil !== false : true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -1036,7 +1036,7 @@
   yol("POST", "/api/sistem-yedek/incele", () => ({
     gecerli: true,
     format: "pardus-sinif-yonetimi-yedek",
-    uygulama_surumu: "0.8.0",
+    uygulama_surumu: "0.9.0",
     olusturma_zamani: new Date().toISOString(),
     ozet: demoSistemOzeti(),
   }));
@@ -1060,8 +1060,74 @@
     durum: "basarili", mesaj: `duyuru gösterildi: ${g.mesaj}`,
   })));
   yol("POST", "/api/sinif/internet", (g) => isBaslat(g.kisitla ? "sinif_internet_kisitla" : "sinif_internet_ac", g.cihazlar, g, () => ({
-    durum: "basarili", mesaj: g.kisitla ? "dış internet kısıtlandı (yerel ağ açık)" : "internet kısıtlaması kaldırıldı",
+    durum: "basarili", mesaj: g.kisitla ? "dış internet kısıtlandı (tarayıcı eklentisi)" : "internet kısıtlaması kaldırıldı",
   })));
+  let demoInternetAyar = {
+    ek_engelli: [],
+    ek_izinli: ["eba.gov.tr"],
+    son_kip: "kara_liste",
+    son_kategoriler: ["yapay_zeka", "oyun", "video", "sosyal_medya", "vpn_proxy"],
+    gizli_sekme_engelle: true,
+  };
+  const demoInternetKatalog = {
+    kategoriler: {
+      yapay_zeka: { ad: "Yapay Zeka (AI)", ikon: "🤖", alanlar: ["chatgpt.com", "openai.com", "claude.ai", "gemini.google.com", "deepseek.com"] },
+      oyun: { ad: "Oyun & Oyun Portalları", ikon: "🎮", alanlar: ["poki.com", "crazygames.com", "y8.com", "roblox.com", "steampowered.com"] },
+      video: { ad: "Video & Canlı Yayın", ikon: "📺", alanlar: ["youtube.com", "tiktok.com", "twitch.tv", "kick.com", "netflix.com"] },
+      sosyal_medya: { ad: "Sosyal Medya & Sohbet", ikon: "💬", alanlar: ["instagram.com", "x.com", "discord.com", "whatsapp.com", "reddit.com"] },
+      vpn_proxy: { ad: "VPN, Proxy & Eklenti Mağazası", ikon: "🔓", alanlar: ["croxyproxy.com", "protonvpn.com", "chromewebstore.google.com"] },
+      kopya_paylasim: { ad: "Kopya / Çözüm & Kod Paylaşım", ikon: "✍️", alanlar: ["eodev.com", "brainly.com", "stackoverflow.com", "pastebin.com"] },
+      bulut_depolama: { ad: "Bulut & Dosya Paylaşım", ikon: "☁️", alanlar: ["drive.google.com", "wetransfer.com", "mega.nz", "dropbox.com"] },
+      muzik: { ad: "Müzik & Eğlence", ikon: "🎵", alanlar: ["spotify.com", "music.youtube.com", "soundcloud.com"] },
+      alisveris_forum: { ad: "Alışveriş & Forum/Sözlük", ikon: "🛒", alanlar: ["trendyol.com", "hepsiburada.com", "eksisozluk.com"] },
+    },
+    profiller: {
+      serbest: { ad: "Serbest (Kısıt Yok)", aciklama: "Tüm kısıtları kaldırır", kip: "acik", kategoriler: [], izinli_alanlar: [], gizli_sekme_engelle: false },
+      ders_odak: { ad: "Ders Odak Modu", aciklama: "AI, oyun, video, sosyal medya ve VPN kapalı", kip: "kara_liste", kategoriler: ["yapay_zeka", "oyun", "video", "sosyal_medya", "vpn_proxy"], izinli_alanlar: ["eba.gov.tr"], gizli_sekme_engelle: true },
+      kodlama_dersi: { ad: "Kodlama Dersi Modu", aciklama: "AI, oyun, sosyal medya ve kopya kapalı", kip: "kara_liste", kategoriler: ["yapay_zeka", "oyun", "sosyal_medya", "vpn_proxy", "kopya_paylasim"], izinli_alanlar: ["docs.python.org", "scratch.mit.edu"], gizli_sekme_engelle: true },
+      sinav_kilidi: { ad: "Sınav Kilidi (Yalnız Sınav Portalı)", aciklama: "Yalnız ogretmen.lab açık", kip: "beyaz_liste", kategoriler: [], izinli_alanlar: ["ogretmen.lab", "localhost"], gizli_sekme_engelle: true },
+      tam_kisit: { ad: "Tam Dış İnternet Kısıtı", aciklama: "Yalnız yerel ağ açık", kip: "beyaz_liste", kategoriler: [], izinli_alanlar: ["ogretmen.lab", "localhost"], gizli_sekme_engelle: true },
+    },
+    eklenti: { chromium_ext_id: "demokisiteklentilabkaptanipardus", firefox_gecko_id: "lab-kaptani-kisit@pardus.local", firefox_imzali: false, surum: "1.0.0" },
+  };
+  yol("GET", "/api/internet/katalog", () => ({ ...demoInternetKatalog, ayarlar: demoInternetAyar }));
+  yol("POST", "/api/internet/ayarlar", (g) => {
+    demoInternetAyar = { ...demoInternetAyar, ...g };
+    return demoInternetAyar;
+  });
+  yol("POST", "/api/internet/uygula", (g) => isBaslat(g.kip === "acik" ? "sinif_internet_ac" : "sinif_internet_kisitla", g.cihazlar, g, (c) => {
+    c.internet_durumu = { kip: g.kip, profil: g.profil_adi || g.kip, kategoriler: g.kategoriler || [], eklenti_kurulu: true, zaman: SIMDI() };
+    return { durum: "basarili", mesaj: g.kip === "acik" ? "İnternet erişimi serbest bırakıldı" : `İnternet kısıtı uygulandı (${g.profil_adi || g.kip})` };
+  }));
+  yol("POST", "/api/internet/eklenti", (g) => isBaslat(`sinif_eklenti_${g.eylem || "durum"}`, g.cihazlar, g, () => ({
+    durum: "basarili", mesaj: `DEMO: eklenti (${g.eylem || "durum"}) tamamlandı`,
+  })));
+  yol("DELETE", "/api/internet/firefox-amo", () => ({ tamam: true, eklenti: demoInternetKatalog.eklenti }));
+  yol("POST", "/api/sinif/ses", (g) => isBaslat(`sinif_ses_${g.eylem || "sessiz"}`, g.cihazlar, g, (c) => {
+    c.ses_durumu = { eylem: g.eylem || "sessiz", seviye: g.eylem === "sessiz" ? 0 : (g.seviye ?? 20), sessiz: g.eylem === "sessiz", zaman: SIMDI() };
+    return { durum: "basarili", mesaj: g.eylem === "geri" ? "ses eski haline getirildi" : g.eylem === "kis" ? `ses %${g.seviye ?? 20} düzeyine kısıldı` : "ses kapatıldı" };
+  }));
+  let demoHaritaDuzenler = {
+    "Bilişim-1": {
+      genislik: 960, yukseklik: 540, izgara: 20,
+      ogeler: [
+        { id: "tahta_1", tur: "tahta", etiket: "Akıllı Tahta", x: 380, y: 20 },
+        { id: "ogretmen_1", tur: "ogretmen_masasi", etiket: "Öğretmen Masası", x: 40, y: 20 },
+      ],
+    },
+  };
+  yol("GET", "/api/harita", () => ({ duzenler: demoHaritaDuzenler }));
+  yol("POST", "/api/harita", (g) => {
+    const lab = g.grup || "Laboratuvar";
+    demoHaritaDuzenler[lab] = { genislik: g.genislik || 960, yukseklik: g.yukseklik || 540, izgara: g.izgara || 20, ogeler: g.ogeler || [] };
+    if (g.konumlar) {
+      for (const [cid, pos] of Object.entries(g.konumlar)) {
+        const c = cihazlar.find((x) => x.id === cid);
+        if (c && pos) { c.harita_x = pos.x; c.harita_y = pos.y; }
+      }
+    }
+    return { tamam: true, duzenler: demoHaritaDuzenler };
+  });
   yol("POST", "/api/sinif/masaustu-url", (g) => isBaslat("sinif_masaustu_url", g.cihazlar, g, () => ({
     durum: "basarili", mesaj: `masaüstüne web bağlantısı bırakıldı: ${g.baslik}.html${g.otomatik_ac ? " (tarayıcıda açıldı)" : ""}`,
   })));
@@ -1266,6 +1332,132 @@
     { sira: 2, goreli_yol: "Labirent/sesler/zipla.wav", boyut: 280000, sha256: "60303ae22b998861bce3" },
     { sira: 3, goreli_yol: "Labirent/BENIOKU.txt", boyut: 420, sha256: "fd61a03af4f77d870fc2" }]);
 
+  /* ---- ders sonu sınavı ---- */
+  const demoSinavlar = [
+    {
+      id: "sx1", sinif_id: "s9a", sinif: "9-A", baslik: "Python Döngüler Çıkış Sınavı",
+      aciklama: "Ders sonu kısa değerlendirme (5 soru).", sure_dk: 10, giris_tipi: "her_ikisi",
+      sinav_pin: "K7M-4P9", soru_karistir: 1, sik_karistir: 1, havuz_adedi: null,
+      sonuc_politikasi: "hemen_puan", odak_takibi: 1, internet_kilidi: 1,
+      durum: "aktif", durum_adi: "Aktif (Açık)", soru_sayisi: 2, toplam_puan: 25,
+      katilimci_sayisi: 2, ogrenci_sayisi: 4,
+      sorular: [
+        { id: "sq1", sira: 1, tur: "tek_secim", metin: "range(3) hangi sayıları üretir?", kod_blogu: "list(range(3))", gorsel_adi: null, secenekler: ["1, 2, 3", "0, 1, 2", "0, 1, 2, 3"], dogru_cevap: 1, puan: 10, etiket: "Döngüler" },
+        { id: "sq2", sira: 2, tur: "acik_uclu", metin: "1'den 5'e kadar sayıları yazdıran for döngüsünü yazınız.", kod_blogu: "", gorsel_adi: null, secenekler: [], dogru_cevap: "for i in range(1, 6): print(i)", puan: 15, etiket: "Kod Yazma" },
+      ],
+    },
+  ];
+  const _demoOzet = (s) => ({
+    ...s,
+    soru_sayisi: s.sorular.length,
+    toplam_puan: s.sorular.reduce((a, b) => a + Number(b.puan || 0), 0),
+  });
+  yol("GET", "/api/sinav", () => demoSinavlar.map(_demoOzet));
+  yol("POST", "/api/sinav", (g) => {
+    const s = odev.siniflar.find((x) => x.id === g.sinif_id) || { id: g.sinif_id, ad: "9-A", ogrenci_sayisi: 4 };
+    const yeni = {
+      ...g, id: yeniId("sx"), sinif: s.ad, durum: "taslak", durum_adi: "Taslak",
+      sinav_pin: g.sinav_pin || "R3N-8T5", katilimci_sayisi: 0, ogrenci_sayisi: s.ogrenci_sayisi || 0,
+      sorular: [],
+    };
+    demoSinavlar.unshift(yeni);
+    return { id: yeni.id, sinav: _demoOzet(yeni) };
+  });
+  yol("GET", "/api/sinav/oturum/(\\w+)", (_, [oid]) => ({
+    oturum: { id: oid, sinav_id: "sx1", sinav_baslik: "Python Döngüler Çıkış Sınavı", numara: "101", ad_soyad: "Ahmet Yılmaz", durum: "teslim", toplam_puan: 10, azami_puan: 25, odak_kaybi: 0, istemci_ip: "192.168.10.21" },
+    cevaplar: [
+      { no: 1, soru_id: "sq1", tur: "tek_secim", metin: "range(3) hangi sayıları üretir?", kod_blogu: "", secenekler: ["1, 2, 3", "0, 1, 2", "0, 1, 2, 3"], dogru_cevap: 1, azami_puan: 10, ogrenci_cevabi: 1, alinan_puan: 10, dogru_mu: 1, ogretmen_notu: "" },
+      { no: 2, soru_id: "sq2", tur: "acik_uclu", metin: "1'den 5'e kadar for döngüsü yazınız.", kod_blogu: "", secenekler: [], dogru_cevap: "", azami_puan: 15, ogrenci_cevabi: "for i in range(1,6):\n  print(i)", alinan_puan: null, dogru_mu: null, ogretmen_notu: "" },
+    ],
+    olaylar: [],
+  }));
+  yol("POST", "/api/sinav/oturum/(\\w+)/puanla", (g) => ({ tamam: true, alinan_puan: g.puan, toplam_puan: 10 + Number(g.puan || 0) }));
+  yol("GET", "/api/sinav/(\\w+)", (_, [id]) => _demoOzet(demoSinavlar.find((x) => x.id === id) || demoSinavlar[0]));
+  yol("PUT", "/api/sinav/(\\w+)", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) Object.assign(x, g);
+    return { tamam: true, sinav: _demoOzet(x || demoSinavlar[0]) };
+  });
+  yol("DELETE", "/api/sinav/(\\w+)", (_, [id]) => {
+    const i = demoSinavlar.findIndex((s) => s.id === id);
+    if (i >= 0) demoSinavlar.splice(i, 1);
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/durum", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) {
+      const m = { ac: ["aktif", "Aktif (Açık)"], kapat: ["kapali", "Kapalı"], arsivle: ["arsiv", "Arşiv"], arsivden_cikar: ["kapali", "Kapalı"] }[g.eylem];
+      if (m) [x.durum, x.durum_adi] = m;
+    }
+    return { durum: x ? x.durum : "aktif" };
+  });
+  yol("POST", "/api/sinav/(\\w+)/kopyala", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id) || demoSinavlar[0];
+    const kopya = { ...x, id: yeniId("sx"), baslik: g.yeni_baslik || `${x.baslik} (Kopya)`, durum: "taslak", durum_adi: "Taslak", sorular: x.sorular.map((q) => ({ ...q, id: yeniId("sq") })) };
+    demoSinavlar.unshift(kopya);
+    return { id: kopya.id, sinav: _demoOzet(kopya) };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id) || demoSinavlar[0];
+    const q = { ...g, id: yeniId("sq"), sira: x.sorular.length + 1 };
+    x.sorular.push(q);
+    return q;
+  });
+  yol("PUT", "/api/sinav/sorular/(\\w+)", (g, [qid]) => {
+    for (const s of demoSinavlar) {
+      const q = s.sorular.find((x) => x.id === qid);
+      if (q) { Object.assign(q, g); return q; }
+    }
+    return g;
+  });
+  yol("DELETE", "/api/sinav/sorular/(\\w+)", (_, [qid]) => {
+    for (const s of demoSinavlar) s.sorular = s.sorular.filter((x) => x.id !== qid);
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular/sirala", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) x.sorular.sort((a, b) => g.soru_idler.indexOf(a.id) - g.soru_idler.indexOf(b.id));
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular/ice-aktar", () => ({ eklenen: 1, hatalar: [] }));
+  yol("POST", "/api/sinav/(\\w+)/ek-sure", () => ({ tamam: true, etkilenen: 2 }));
+  yol("POST", "/api/sinav/(\\w+)/bitir", () => ({ tamam: true, kapatilan: 2 }));
+  yol("POST", "/api/sinav/(\\w+)/oturum-sifirla", () => ({ tamam: true, silindi: true }));
+  yol("GET", "/api/sinav/(\\w+)/takip", (_, [id]) => {
+    const s = demoSinavlar.find((x) => x.id === id) || demoSinavlar[0];
+    return {
+      sinav: _demoOzet(s),
+      ogrenciler: [
+        { ogrenci_id: "o1", numara: "101", ad_soyad: "Ahmet Yılmaz", oturum_id: "dot1", durum: "teslim", cevaplanan: 2, toplam_soru: 2, kalan_sn: null, toplam_puan: 10, azami_puan: 25, odak_kaybi: 0, bekleyen_acik_uclu: 1, istemci_ip: "192.168.10.21", teslim_zamani: "28.09.2026 14:20" },
+        { ogrenci_id: "o2", numara: "102", ad_soyad: "Ayşe Kaya", oturum_id: "dot2", durum: "devam", cevaplanan: 1, toplam_soru: 2, kalan_sn: 410, toplam_puan: null, azami_puan: 25, odak_kaybi: 1, bekleyen_acik_uclu: 0, istemci_ip: "192.168.10.22", teslim_zamani: null },
+      ],
+      ozet: { toplam: 2, girmedi: 0, devam: 1, teslim: 1, odak_uyarisi: 1, bekleyen_puanlama: 1 },
+    };
+  });
+  yol("GET", "/api/sinav/(\\w+)/analiz", (_, [id]) => {
+    const s = demoSinavlar.find((x) => x.id === id) || demoSinavlar[0];
+    return {
+      sinav: _demoOzet(s),
+      ozet: { katilim: 2, toplam_ogrenci: 4, azami_puan: 25, ortalama: 17.5, medyan: 17.5, en_yuksek: 25, en_dusuk: 10, ortalama_yuzde: 70.0, bekleyen_acik_uclu: 1 },
+      sorular: s.sorular.map((q, i) => ({ soru_id: q.id, sira: i + 1, tur: q.tur, metin: q.metin, etiket: q.etiket, puan: q.puan, cevaplanan: 2, dogru_sayisi: 2 - i, yanlis_sayisi: i, bos_sayisi: 0, basari_yuzdesi: i === 0 ? 100.0 : 50.0 })),
+      ogrenciler: [
+        { numara: "101", ad_soyad: "Ahmet Yılmaz", durum: "teslim", toplam_puan: 20, azami_puan: 25, odak_kaybi: 0, teslim_zamani: "28.09.2026 14:20" },
+      ],
+    };
+  });
+  yol("POST", "/api/sinif/sinav-baslat", (g) => {
+    const s = demoSinavlar.find((x) => x.id === g.sinav_id);
+    if (s) { s.durum = "aktif"; s.durum_adi = "Aktif"; }
+    const j = (g.cihazlar || []).length ? isBaslat("sinif_sinav_baslat", g.cihazlar, g, () => ({ durum: "basarili", asama: "sinav", mesaj: "Sınav kilidi ve portal açıldı (DEMO)" })) : { is_id: null };
+    return { tamam: true, sinav_id: g.sinav_id, durum: "aktif", is_id: j.is_id, portal_url: "http://ogretmen.lab:8090/#sinav" };
+  });
+  yol("POST", "/api/sinif/sinav-bitir", (g) => {
+    const s = demoSinavlar.find((x) => x.id === g.sinav_id);
+    if (s) { s.durum = "kapali"; s.durum_adi = "Kapalı"; }
+    const j = (g.cihazlar || []).length && g.interneti_ac ? isBaslat("sinif_internet_acik", g.cihazlar, g, () => ({ durum: "basarili", asama: "internet", mesaj: "İnternet serbest bırakıldı (DEMO)" })) : { is_id: null };
+    return { tamam: true, sinav_id: g.sinav_id, durum: "kapali", kapatilan: 1, is_id: j.is_id };
+  });
+
   /* ---- fetch ---- */
   const gercekFetch = window.fetch.bind(window);
   window.fetch = async (girdi, secenekler = {}) => {
@@ -1274,6 +1466,10 @@
     const metod = (secenekler.method || "GET").toUpperCase();
     await bekle(80 + Math.random() * 160);
     try {
+      if (metod === "POST" && url.pathname === "/api/internet/firefox-amo") {
+        demoInternetKatalog.eklenti.firefox_imzali = true;
+        return yanit({ tamam: true, gecko_id: "lab-kaptani-kisit@pardus.local", surum: "1.0.0", imzali: true });
+      }
       if (metod === "POST" && url.pathname === "/api/paketler") {
         const dosya = secenekler.body;
         const basliklar = secenekler.headers || {};
@@ -1332,6 +1528,7 @@
     [/\/api\/odev\/teslimler\/\w+\/zip/, "tek teslim (ZIP)"],
     [/\/api\/odev\/teslimler\/\w+\/dosya\/\d+/, "tek dosya"],
     [/\/api\/odev\/siniflar\/\w+\/csv/, "sınıf listesi (CSV, kodsuz)"],
+    [/\/api\/sinav\/\w+\/csv/, "sınav not çizelgesi (CSV)"],
     [/\/api\/isler\/\w+\/csv/, "işlem sonuçları (CSV)"],
   ];
   window.PSY_DEMO = {

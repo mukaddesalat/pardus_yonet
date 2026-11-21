@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS cihaz (
     veyon_yapilandirma TEXT,                    -- JSON: servis, yöntem, anahtar eşleşmesi
     veyon_kontrol    TEXT,                      -- Veyon bilgisinin okunduğu zaman
     guc_durumu       TEXT,                      -- JSON: uyku kapalı mı, ekran koruyucu, kapatma planları
+    harita_x         REAL,                      -- sınıf haritasındaki yatay konum (px)
+    harita_y         REAL,                      -- sınıf haritasındaki dikey konum (px)
+    ses_durumu       TEXT,                      -- JSON: sessiz / kısık / geri durumu
+    internet_durumu  TEXT,                      -- JSON: eklenti / kategori kısıt durumu
     UNIQUE(ip, ssh_port)
 );
 
@@ -265,6 +269,10 @@ _EK_SUTUNLAR = {
         "veyon_yapilandirma": "TEXT",
         "veyon_kontrol": "TEXT",
         "guc_durumu": "TEXT",
+        "harita_x": "REAL",
+        "harita_y": "REAL",
+        "ses_durumu": "TEXT",
+        "internet_durumu": "TEXT",
     },
     "is_kaydi": {
         "ogretmen_kullanici": "TEXT",
@@ -359,7 +367,7 @@ def cihaz_guncelle(cihaz_id: str, **alanlar) -> None:
         return
     if isinstance(alanlar.get("yonetim_hesaplari"), (list, tuple)):
         alanlar["yonetim_hesaplari"] = json.dumps(list(alanlar["yonetim_hesaplari"]))
-    for alan in ("veyon_yapilandirma", "guc_durumu"):
+    for alan in ("veyon_yapilandirma", "guc_durumu", "ses_durumu", "internet_durumu"):
         if isinstance(alanlar.get(alan), dict):
             alanlar[alan] = json.dumps(alanlar[alan], ensure_ascii=False)
     parcalar = ", ".join(f"{ad}=?" for ad in alanlar)
@@ -368,7 +376,7 @@ def cihaz_guncelle(cihaz_id: str, **alanlar) -> None:
 
 def _cihaz_sozluk(satir) -> dict:
     c = dict(satir)
-    for alan in ("yonetim_hesaplari", "veyon_yapilandirma", "guc_durumu"):
+    for alan in ("yonetim_hesaplari", "veyon_yapilandirma", "guc_durumu", "ses_durumu", "internet_durumu"):
         try:
             c[alan] = json.loads(c.get(alan) or "null")
         except ValueError:
@@ -737,5 +745,74 @@ def komut_sil(komut_id: str) -> bool:
         raise ValueError("Yerleşik komutlar silinemez")
     calistir("DELETE FROM kayitli_komut WHERE id=?", (komut_id,))
     return True
+
+
+# ---- sınıf haritası yerleşimi ----
+
+def harita_duzeni_oku() -> dict:
+    ham = ayar_oku("harita_duzeni")
+    if not ham:
+        return {}
+    try:
+        veri = json.loads(ham)
+        return veri if isinstance(veri, dict) else {}
+    except ValueError:
+        return {}
+
+
+def harita_duzeni_kaydet(
+    grup: str,
+    genislik: int = 960,
+    yukseklik: int = 560,
+    izgara: int = 20,
+    ogeler: list[dict] | None = None,
+    konumlar: dict[str, dict] | None = None,
+) -> dict:
+    lab = (grup or "Laboratuvar").strip() or "Laboratuvar"
+    temiz_ogeler = []
+    for o in ogeler or []:
+        if not isinstance(o, dict):
+            continue
+        oid = str(o.get("id") or uuid.uuid4().hex[:8])[:32]
+        tur = str(o.get("tur") or "not")[:32]
+        etiket = str(o.get("etiket") or "")[:60]
+        try:
+            x = round(float(o.get("x", 0)), 1)
+            y = round(float(o.get("y", 0)), 1)
+        except (TypeError, ValueError):
+            continue
+        temiz_ogeler.append({"id": oid, "tur": tur, "etiket": etiket, "x": x, "y": y})
+
+    duzenler = harita_duzeni_oku()
+    duzenler[lab] = {
+        "genislik": max(480, min(2400, int(genislik))),
+        "yukseklik": max(320, min(1800, int(yukseklik))),
+        "izgara": max(5, min(80, int(izgara))),
+        "ogeler": temiz_ogeler,
+        "guncelleme": simdi(),
+    }
+    ayar_yaz("harita_duzeni", json.dumps(duzenler, ensure_ascii=False))
+
+    if isinstance(konumlar, dict) and konumlar:
+        vt = ac()
+        with _kilit:
+            for cid, pos in konumlar.items():
+                if not isinstance(cid, str):
+                    continue
+                if pos is None:
+                    vt.execute("UPDATE cihaz SET harita_x=NULL, harita_y=NULL WHERE id=?", (cid,))
+                    continue
+                if not isinstance(pos, dict):
+                    continue
+                try:
+                    hx = round(float(pos["x"]), 1)
+                    hy = round(float(pos["y"]), 1)
+                except (KeyError, TypeError, ValueError):
+                    continue
+                vt.execute("UPDATE cihaz SET harita_x=?, harita_y=? WHERE id=?", (hx, hy, cid))
+            vt.commit()
+
+    return duzenler
+
 
 

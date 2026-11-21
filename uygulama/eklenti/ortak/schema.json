@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "kip": { "type": "string" },
+    "profil_adi": { "type": "string" },
+    "kategoriler": { "type": "array", "items": { "type": "string" } },
+    "engelli_alanlar": { "type": "array", "items": { "type": "string" } },
+    "izinli_alanlar": { "type": "array", "items": { "type": "string" } },
+    "alan_kategori_haritasi": { "type": "object" },
+    "okul_adi": { "type": "string" },
+    "sinav_modu": { "type": "boolean" },
+    "gizli_sekme_engelle": { "type": "boolean" },
+    "guncelleme": { "type": "string" },
+    "surum": { "type": "string" }
+  }
+}

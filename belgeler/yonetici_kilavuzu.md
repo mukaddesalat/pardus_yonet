@@ -33,14 +33,30 @@ Arayüzün örnek verili, sunucusuz önizlemesi pakette de vardır:
 ## Mimari
 
 - **Öğretmen PC:** `/opt/pardus-sinif-yonetimi/` altında gömülü Python 3.12 ve
-  uygulama. Servis `pardus-sinif` kullanıcısıyla çalışır, yalnızca `127.0.0.1`
-  üzerinde dinler ve systemd sertleştirmesiyle yalnızca kendi veri dizinine
-  yazabilir. Arayüz tarayıcıdan kullanılır.
-- **Öğrenci PC:** Ajan yoktur. Yönetim, bilgisayardaki **tek** yönetim hesabına
-  (`pardus` veya `hp`) eklenen uygulamaya özel Ed25519 anahtarıyla SSH üzerinden
-  yapılır. İşlemler hedefteki Python 3 ile çalışan sabit izin listeli uzak
-  betiklerdir (`uygulama/uzak/`: durum, hazırlık, hesap, görünüm, paket, temizlik,
-  yedek); serbest komut girişi yoktur (karar 12).
+  uygulama bulunur. Geliştirme ortamında (`python -m uygulama.ana`) varsayılan
+  olarak `127.0.0.1:8080` üzerinde çalışır; kurulu sistem servisinde
+  (`pardus-sinif-yonetimi.service`) `pardus-sinif` kullanıcısıyla çalışır,
+  systemd sertleştirmesiyle yalnızca kendi veri dizinine ve
+  `/var/lib/pardus-sinif-odev/` dizinine yazabilir ve `PSY_ADRES=0.0.0.0`,
+  `PSY_AG_ERISIMI=1` ve `/etc/pardus-sinif-yonetimi/ortam` içindeki `PSY_PORT`
+  (`8080–8090` arası seçilen port) ile oturum, CSRF ve Host/Origin doğrulaması
+  arkasında hizmet verir. Arayüz tarayıcıdan kullanılır.
+- **Modüller:** Çekirdek yönetim akışlarına ek olarak internet kısıtı kural
+  derleyicisi (`uygulama/internet_filtre.py`), tarayıcı eklenti paketleyici
+  (`uygulama/eklenti/paketle.py` ve `uygulama/eklenti/ortak/`), ders sonu sınavı
+  modülü (`uygulama/odev/sinavlar.py`, `uygulama/odev/sinav_api.py`), sınıf
+  araçları (`uygulama/uzak/sinif.py`), güç/uyku yönetimi (`guc_ayar.py`) ve
+  Veyon yapılandırması (`veyon.py`) ayrı modüller halinde düzenlenmiştir.
+- **Öğrenci PC ve Uzak Komut Yürütme:** Ajan yoktur. Yönetim, bilgisayardaki
+  **tek** yönetim hesabına (`pardus` veya `hp`) eklenen uygulamaya özel Ed25519
+  anahtarıyla SSH üzerinden yapılır. İşlemler hedefteki Python 3 ile çalışan
+  `uygulama/uzak/` altındaki sabit izin listeli betiklerdir (`durum`,
+  `hazirlik`, `hesap`, `gorunum`, `paket`, `temizlik`, `yedek`, `veyon`,
+  `guc_ayar`, `sinif`). Öğretmen panelinde yalnızca `admin` (veya açıkça
+  `komut_gonder` ek yetkisi verilmiş) öğretmenlerin erişebildiği Komut Mağazası
+  ve serbest uçbirim (`M2-S6`) ile diğer ek yetkili (`paket_gorunum`: `M2-S2`/
+  `M2-S3`) ve `admin`-özel kurulum/denetim uçları dışındaki tüm günlük işlemler
+  izin listeli uzak betiklerle yürütülür (karar 12).
 - **Ansible:** Laboratuvar Ansible ile de yönetilebilir. Sınıf Masası ekranındaki **"Ansible Envanteri İndir"** düğmesi parolasız
   Ansible envanteri indirir: yalnız hazır (anahtar + parolasız sudo) bilgisayarlar,
   laboratuvara göre gruplu, korunan (EBA/ETAP) cihazlar hariç;
@@ -53,12 +69,19 @@ Arayüzün örnek verili, sunucusuz önizlemesi pakette de vardır:
 | Konum | İçerik |
 | --- | --- |
 | Öğretmen: `/var/lib/pardus-sinif-yonetimi/` | `envanter.db` (SQLite), `anahtar/uygulama_ed25519(.pub)`, `duvar_kagidi/galeri/` (duvar kâğıdı görselleri ve `galeri.json`), `paketler/<sha256>.deb` (öğretmenin yüklediği paketler) |
+| Öğretmen: `/var/lib/pardus-sinif-yonetimi/eklenti/` | `chromium.pem` (otomatik üretilen RSA-2048 Chromium eklenti imzalama anahtarı), `firefox-amo.xpi` (isteğe bağlı AMO imzalı Firefox paketi) |
+| Öğretmen: `/var/lib/pardus-sinif-odev/` | `odev.db` (ödev ve `sinav*` tabloları), `teslimler/`, `sinav_gorselleri/<sinav_id>/` (`0660`, grup `pardus-odev`) |
 | Öğretmen: `/etc/pardus-sinif-yonetimi/ortam` | Seçilen yerel port (`PSY_PORT`) ve portal ayarları |
 | Öğrenci: `/var/lib/pardus-sinif-yonetimi/yedek/` | Profil yedekleri: `ogrenci-<tarih>.tar.gz` + `.sha256` (root, 0700) |
 | Öğrenci: `/var/lib/pardus-sinif-yonetimi/karantina/` | Ders sonu temizliğinde taşınan dosyalar: `<tarih>-ogrenci/manifest.json` + `veri/` |
 | Öğrenci: `/var/lib/pardus-sinif-yonetimi/hesap-yedekleri/` | Tekilleştirmede silinen yönetim hesabının ev dizini (`hp-<tarih>.tar.gz`) ve hesap satırları (`.json`) |
 | Öğrenci: `/var/lib/pardus-sinif-yonetimi/ayar-yedekleri/` | Değiştirilen sistem dosyalarının ilk hâli (ör. `daemon.conf.ilk`) |
+| Öğrenci: `/var/lib/pardus-sinif-yonetimi/ses-durumu.json` | Standart mod ses kontrolü sırasında müdahale öncesi ses seviyesi/mute bilgisini geçici tutar (eski haline getirince silinir) |
 | Öğrenci: `/var/cache/pardus-sinif-yonetimi/` | Kurulum için aktarılan `.deb` (başarılı kurulumdan sonra silinir) |
+| Öğrenci: `/usr/share/pardus-lab-eklenti/` | Chromium `.crx`, `update.xml`, `firefox.xpi` ve `meta.json` tarayıcı eklenti paketi (`0755`/`0644`) |
+| Öğrenci: `/etc/chromium/policies/managed/pardus-lab-eklenti.json` ve `pardus-lab-kurallar.json` (ve varsa `/etc/opt/chrome/policies/managed/`) | Chromium/Chrome `ExtensionSettings`, `3rdparty.extensions.<ext_id>`, `URLBlocklist`/`URLAllowlist`, `IncognitoModeAvailability`, `DnsOverHttpsMode` |
+| Öğrenci: `/etc/firefox/policies/policies.json` ve `/usr/lib/mozilla/managed-storage/<gecko_id>.json` | Firefox/Firefox-ESR `ExtensionSettings`, `WebsiteFilter`, `DisablePrivateBrowsing`, `DNSOverHTTPS` ve yönetilen depolama |
+| Öğrenci (imzasız yerel Firefox `.xpi` kullanıldığında): `/usr/lib/firefox-esr/defaults/pref/autoconfig.js` ve `/usr/lib/firefox-esr/pardus-lab.cfg` (ve `/usr/lib/firefox/` varsa aynıları) | `lockPref("xpinstall.signatures.required", false)` AutoConfig yapılandırması |
 | Öğrenci: `/etc/sudoers.d/pardus-sinif-yonetimi` | Yönetim hesabına parolasız sudo (0440) |
 | Öğrenci: `/etc/ssh/sshd_config.d/pardus-sinif-yonetimi.conf` | Yalnız sshd'de AllowUsers/AllowGroups kısıtı varsa: yönetim hesabının izni |
 | Öğrenci: `/etc/dconf/db/local.d/91-…duvar`, `92-…gorunum`, `93-…ekran-kilidi` (+ `locks/`) | Duvar kâğıdı (köşede hostname numarası işlenmiş), Windows 10 benzeri düzen, ekran kilidi |
@@ -68,10 +91,10 @@ Arayüzün örnek verili, sunucusuz önizlemesi pakette de vardır:
 | Öğrenci: `/etc/gdm3/daemon.conf` | `ogrenci` otomatik girişi (`[daemon]` bölümü) |
 
 **Öğrenci verisi öğretmen bilgisayarına taşınmaz (karar 18):** yedekler öğrenci
-bilgisayarında kalır; yedek listesi her seferinde canlı okunur. Ödev teslim arşivi
-(`/var/lib/pardus-sinif-odev/`) öğretmen bilgisayarındadır ve temizlik/sıfırlama
-işlemlerine hiçbir zaman dahil edilmez; öğretmen bilgisayarının kendi adresleri
-envantere eklenemez.
+bilgisayarında kalır; yedek listesi her seferinde canlı okunur. Ödev ve sınav
+arşivi (`/var/lib/pardus-sinif-odev/`) öğretmen bilgisayarındadır ve
+temizlik/sıfırlama işlemlerine hiçbir zaman dahil edilmez; öğretmen bilgisayarının
+kendi adresleri envantere eklenemez.
 
 ## Sınıf Masası (Envanter)
 
@@ -104,9 +127,10 @@ Bilgisayar kayıtlarının tek yönetim noktasıdır. Başka menülerde ayrı li
 
 ### Ekran görünümü ve durum renkleri
 
-Sınıf Masası varsayılan olarak bilgisayarları Veyon'daki gibi **ekran kutucukları** olarak gösterir
-(**Ekranlar** / **Tablo** görünüm geçiş düğmeleriyle). Ekranın rengi ve ortasındaki simge tek bir öncelikli
-durumu anlatır; üstteki renk açıklaması rozetlerine tıklanınca yalnız o durumdakileri süzer:
+Sınıf Masası üç görünüm sunar (**Ekran Kutucukları**, **Liste** ve **Sınıf Haritası** görünüm geçiş
+düğmeleriyle) ve varsayılan olarak bilgisayarları Veyon'daki gibi **ekran kutucukları** olarak
+gösterir. Ekranın rengi ve ortasındaki simge tek bir öncelikli durumu anlatır; üstteki renk
+açıklaması rozetlerine tıklanınca yalnız o durumdakileri süzer:
 
 | Ekran | Durum | Ne yapılır |
 | --- | --- | --- |
@@ -136,6 +160,36 @@ filtre dışında kalan seçililer ayrıca yazılır, filtre değiştirmek seçi
 Her işte açılan onay penceresi sunucudan kesin hedef listesini ve kapsam dışı
 kalanları nedenleriyle gösterir; iş başladığında hedef listesi iş kaydına yazılır,
 sonradan değişen seçim çalışan işi etkilemez.
+
+### Sınıf Haritası ve Sıralama
+
+![Sınıf Haritası](gorseller/21_sinif_haritasi.png)
+
+- **Üç Görünüm ve Harita Sıralaması:** Sınıf Masası'nda bilgisayarlar **Ekran Kutucukları**, **Liste** ve
+  **Sınıf Haritası** görünümlerinde yönetilir; diğer görünümlerde bilgisayarlar harita
+  koordinatlarına (harita sırasına) göre sıralanabilir.
+- **Konum ve Oda Öğeleri (`GET /api/harita`, `POST /api/harita`):** Bilgisayarların
+  yerleşim koordinatları `envanter.db` içindeki `cihaz` tablosunun `harita_x` ve
+  `harita_y` sütunlarında saklanır. Laboratuvara özgü oda öğeleri (`Öğretmen Masası`,
+  `Akıllı Tahta`, `Kapı`) ve ızgara ayarları ise `ayar` tablosunda (`harita_duzeni`)
+  tutulur.
+- **Hazır Şablonlar:** Sürükle-bırak yerleşime ek olarak tek tıkla **U-Düzeni**,
+  **2'li Sıra** ve **3'lü Sıra** şablonları uygulanabilir.
+
+### Standart Mod Ses Kontrolü
+
+- **Uç ve Uzak Betik (`POST /api/sinif/ses` → `uygulama/uzak/sinif.py:ses_kontrol`):**
+  Seçili bilgisayarlarda ses düzeyini merkezi olarak yönetir. Üç eylem desteklenir:
+  **Tamamen sessize al**, **Belirlenen düzeye kıs** (varsayılan `%20`, `0–100`
+  aralığı) ve **Sesi eski haline getir**.
+- **Daemon'sız Standart Mod:** Arka planda sürekli kilitleme yapan bir daemon
+  çalıştırmaz. Öğrenci oturumundaki ses sunucusuna öncelik sırasıyla
+  `wpctl` → `pactl` → `amixer` üzerinden komut gönderir.
+- **Önceki Durumu Saklama:** Sessize alma veya kısma öncesinde mevcut ses
+  seviyesi ve mute bilgisi öğrenci bilgisayarında
+  `/var/lib/pardus-sinif-yonetimi/ses-durumu.json` dosyasına geçici olarak
+  kaydedilir; **Sesi eski haline getir** çalıştırıldığında önceki düzey
+  geri yüklenir ve bu dosya silinir.
 
 ## Kurulum Sihirbazı — Adım 1: Ağda Bilgisayar Bul
 
@@ -423,11 +477,11 @@ Lab bulgusu (Pardus 23.5): EDU imajında Debian'ın Veyon 4.7.5 paketleri kurulu
 servis kapalı gelir; bu sürümde öğrenci oturumundaki sunucu başlayıp hemen kapanabiliyor.
 Öğrencilere ve öğretmen PC'ye aynı (güncel) Veyon sürümünü kurmanız önerilir.
 
-## Kurulum Sihirbazı — Adım 4: Bağlantı Sağlığını Doğrula (Final Sağlık Testi)
+## Kurulum Sihirbazı — Adım 5: Bağlantı Sağlığını Doğrula (Final Sağlık Testi)
 
-Kurulum adımları tamamlanan tüm bilgisayarların yönetim altyapısına hazır olduğunu doğrulamak için uçtan uca canlı sağlık denetimi yapılır.
+Kurulum adımları (*1. Ağda Bul → 2. SSH & Sudo → 3. Veyon → 4. Masaüstü Görünümü (`M2-S3`) → 5. Sağlık Testi*) tamamlanan tüm bilgisayarların yönetim altyapısına hazır olduğunu doğrulamak için uçtan uca canlı sağlık denetimi yapılır.
 
-![Kurulum Adım 4: Bağlantı Sağlığını Doğrula](gorseller/19_kurulum_saglik_testi.png)
+![Kurulum Adım 5: Bağlantı Sağlığını Doğrula](gorseller/19_kurulum_saglik_testi.png)
 
 - **Test Aşamaları:**
   1. **Ping & SSH:** Temel ağ ve 22 portu erişilebilirliği.
@@ -541,19 +595,77 @@ uyarı süresindeki kapatmayı durdurur (plan silinmez).
 Elle denetim: `systemctl list-timers --all 'pardus-sinif-kapat*'`; bekleyen kapatmayı elle
 iptal: `sudo systemctl stop pardus-sinif-kapatma-bekliyor.timer`.
 
-## Ödev Teslim Portalı
+## İnternet Erişim Kısıtı ve Tarayıcı Eklentisi Mimarisi
+
+![İnternet Kısıtı ve Tarayıcı Eklentisi](gorseller/22_internet_kisiti.png)
+
+Lab Kaptanı'nda ders içi internet kısıtlaması **sıfır `iptables` prensibiyle**
+çalışır.
+
+- **Sıfır `iptables` Prensibi:** Ağ katmanında `iptables` veya `nftables`
+  kuralı eklenmez (bu kural testlerle denetlenir); SSH bağlantısı ve yerel ağ
+  trafiği hiçbir zaman kesilmez. Kısıtlama Chromium/Chrome ve Firefox/Firefox-ESR
+  tarayıcı eklentileri ile yönetilen tarayıcı politikaları üzerinden uygulanır.
+- **SSH İtme (Push) ile Dağıtım (port `8090` bağımlılığı yok):** Öğretmen
+  bilgisayarı `uygulama/eklenti/paketle.py` ve `uygulama/eklenti/ortak/`
+  aracılığıyla `/var/lib/pardus-sinif-yonetimi/eklenti/chromium.pem` (otomatik
+  üretilen RSA-2048 anahtarı) ile imzalı `.crx`, `update.xml` ve `.xpi`
+  üretir; oluşan `.tar.gz` arşivi SFTP/SSH üzerinden öğrenci PC'ye
+  `/usr/share/pardus-lab-eklenti/` altına açılır (`0755`/`0644`).
+  - Eklenti kurulumu, kaldırma ve durum denetimi `POST /api/internet/eklenti`
+    (`kur`, `kaldir`, `durum`) üzerinden yürütülür (`uygulama/uzak/sinif.py`).
+  - İsteğe bağlı AMO imzalı Firefox `.xpi` paketi `POST /api/internet/firefox-amo`
+    ile yüklenebilir veya `DELETE /api/internet/firefox-amo` ile kaldırılabilir
+    (`/var/lib/pardus-sinif-yonetimi/eklenti/firefox-amo.xpi`). İmzasız yerel
+    `.xpi` kullanıldığında Firefox/Firefox-ESR için `autoconfig.js` ve
+    `pardus-lab.cfg` ile `lockPref("xpinstall.signatures.required", false)` yazılır.
+  - Tarayıcı politikaları öğrenci PC'de `/etc/chromium/policies/managed/pardus-lab-eklenti.json`,
+    `pardus-lab-kurallar.json` (ve varsa `/etc/opt/chrome/policies/managed/`),
+    `/etc/firefox/policies/policies.json` ve
+    `/usr/lib/mozilla/managed-storage/<gecko_id>.json` dosyalarına yazılır.
+- **9 Kategori ve 5 Profil (`uygulama/internet_filtre.py`):** Katalog, ayar ve
+  uygulama işlemleri `GET /api/internet/katalog`, `POST /api/internet/ayarlar`
+  ve `POST /api/internet/uygula` uçlarından yönetilir:
+  - **9 kategori:** `yapay_zeka`, `oyun`, `video`, `sosyal_medya`, `vpn_proxy`,
+    `kopya_paylasim`, `bulut_depolama`, `muzik`, `alisveris_forum` (ek olarak
+    özel engelli/izinli alan adları girilebilir).
+  - **5 profil:**
+    1. `serbest` — `Serbest (Kısıt Yok)` (`acik`)
+    2. `ders_odak` — `Ders Odak Modu` (`kara_liste`)
+    3. `kodlama_dersi` — `Kodlama Dersi Modu` (`kara_liste`)
+    4. `sinav_kilidi` — `Sınav Kilidi (Yalnız Sınav Portalı)` (`beyaz_liste`, `sinav_modu: true`)
+    5. `tam_kisit` — `Tam Dış İnternet Kısıtı` (`beyaz_liste`)
+  - **Baypas Önlemleri ve Portal Koruması:** Kısıtlı profillerde gizli sekme
+    engelleme (`IncognitoModeAvailability: 1` / `DisablePrivateBrowsing: true`)
+    ve tarayıcı DNS-over-HTTPS kapatma (`DnsOverHttpsMode: "off"` /
+    `DNSOverHTTPS: {"Enabled": false}`) etkinleştirilir. Beyaz liste ve sınav
+    kiplerinde öğrenci portalı (`ogretmen.lab`, `localhost`, `127.0.0.1` ve
+    öğretmen IP'si) otomatik açık tutulur.
+- **Elle Geri Alma / Kaldırma Komutları:** Panelden **Tarayıcı eklentisini
+  kaldır** (`POST /api/internet/eklenti`, `eylem="kaldir"`) çalıştırılabilir ya da
+  öğrenci PC'de root yetkisiyle eklenti ve politika dosyaları temizlenebilir:
+
+```bash
+sudo rm -f /etc/chromium/policies/managed/pardus-lab-*.json /etc/opt/chrome/policies/managed/pardus-lab-*.json
+sudo rm -f /etc/firefox/policies/policies.json /usr/lib/mozilla/managed-storage/lab-kaptani-kisit@pardus.local.json
+sudo rm -f /usr/lib/firefox-esr/defaults/pref/autoconfig.js /usr/lib/firefox-esr/pardus-lab.cfg \
+           /usr/lib/firefox/defaults/pref/autoconfig.js /usr/lib/firefox/pardus-lab.cfg
+sudo rm -rf /usr/share/pardus-lab-eklenti
+```
+
+## Ödev Teslim ve Ders Sonu Sınavı Portalı
 
 ![Ödev ve Dosya Dağıtımı](gorseller/02_odev_dagitim.png)
 
-Öğrencilerin tarayıcıdan ödev yüklediği portal aynı paketle kurulur ve ayrı bir
-servistir (`pardus-sinif-odev.service`).
+Öğrencilerin tarayıcıdan ödev yüklediği ve ders sonu sınavlarına katıldığı portal
+aynı paketle kurulur ve ayrı bir servistir (`pardus-sinif-odev.service`).
 
 | | Yönetim paneli | Öğrenci portalı |
 | --- | --- | --- |
 | Servis kullanıcısı | `pardus-sinif` | `pardus-odev` |
-| Dinlediği adres | `127.0.0.1:<PSY_PORT>` (yalnız bu bilgisayar) | `0.0.0.0:<PSY_ODEV_PORT>` (laboratuvar ağı) |
+| Dinlediği adres | `0.0.0.0:<PSY_PORT>` (kurulu serviste `PSY_AG_ERISIMI=1`; oturum, CSRF ve Host/Origin doğrulamasıyla — geliştirmede `127.0.0.1:8080`) | `0.0.0.0:<PSY_ODEV_PORT>` (laboratuvar ağı) |
 | Veri | `/var/lib/pardus-sinif-yonetimi/` (0700) | `/var/lib/pardus-sinif-odev/` (2770, grup `pardus-odev`) |
-| Yetki | SSH anahtarı, envanter; ödev verisine grup üyeliğiyle erişir | Yalnız ödev verisi; yönetim verisine erişemez (dosya izni + `InaccessiblePaths`) |
+| Yetki | SSH anahtarı, envanter; ödev ve sınav verisine grup üyeliğiyle erişir | Yalnız ödev ve sınav verisi; yönetim verisine erişemez (dosya izni + `InaccessiblePaths`) |
 
 - **Port:** kurulumda 80 boşsa 80, değilse 8090–8099 arasından seçilir
   (`/etc/pardus-sinif-yonetimi/ortam` → `PSY_ODEV_PORT`). Portal yalnız
@@ -575,6 +687,49 @@ servistir (`pardus-sinif-odev.service`).
 - **İndirme:** Ödevler sayfasında tek dosya, seçili öğrencilerin teslimleri veya tüm
   sınıf ZIP arşivi olarak; dosyalar tarayıcıda açılmaz, her zaman indirilir.
 
+### Ders Sonu Sınavı Modülü
+
+![Ders Sonu Sınavı](gorseller/23_ders_sonu_sinavi.png)
+
+Ders sonu sınavları aynı izole `pardus-odev` servisi (`0.0.0.0:<PSY_ODEV_PORT>`)
+üzerinden öğrenciye sunulur; yönetim uçları ise yalnızca öğretmen panelinde
+çalışır.
+
+- **Veritabanı (`odev.db`):** Sınav verileri `sinav`, `sinav_soru`,
+  `sinav_oturum`, `sinav_cevap` ve `sinav_olay` tablolarında tutulur.
+- **Çift Giriş Modeli:**
+  1. `POST /api/giris`: Kişisel 8 karakterli teslim kodu ile oturum açar (hem
+     ödevlere hem de o sınıfın aktif sınavlarına erişir).
+  2. `POST /api/sinav-giris`: 6 karakterli (`4–12` karakter, ör. `K7M-4P9`) **Sınav PIN'i** ile oturum açar; üretilen
+     oturum jetonu yalnızca `sinav_kapsam` ile o tek sınava kısıtlıdır ve
+     öğrencinin ödevlerini görmesine izin vermez.
+- **Öğretmen Sınav API'si (`/api/sinav/*` — yalnızca yönetim panelinde yüklenir, `portal.py` yüklemez):**
+  - Sınav CRUD (`GET/POST /api/sinav`, `GET/PUT/DELETE /api/sinav/{sinav_id}`),
+    kopyalama (`POST /api/sinav/{sinav_id}/kopyala`) ve durum geçişleri
+    (`POST /api/sinav/{sinav_id}/durum`).
+  - 6 soru tipi (`tek_secim`, `cok_secim`, `dogru_yanlis`, `kisa_cevap`,
+    `eslestirme`, `acik_uclu`) ve soru görseli yükleme
+    (`POST /api/sinav/{sinav_id}/gorsel` — dosyalar
+    `/var/lib/pardus-sinif-odev/sinav_gorselleri/<sinav_id>/` altında `0660`
+    izniyle `pardus-odev` grubunda saklanır).
+  - Aiken, CSV ve JSON biçimlerinde toplu soru içe aktarma
+    (`POST /api/sinav/{sinav_id}/sorular/ice-aktar`).
+  - Canlı takip ve değerlendirme (`GET /api/sinav/{sinav_id}/takip`,
+    `POST .../ek-sure`, `POST /api/sinav/oturum/{oturum_id}/puanla`,
+    `POST .../oturum-sifirla`, `POST .../bitir`), madde analizi
+    (`GET .../analiz`) ve not çizelgesi dışa aktarımı (`GET .../csv`).
+- **Tek Tıkla Sınıf Başlatma ve Bitirme:**
+  - `POST /api/sinif/sinav-baslat`: Sınavı aktif eder, `internet_kilidi` açıksa
+    seçili öğrenci bilgisayarlarına `sinav_kilidi` tarayıcı beyaz listesini
+    uygular ve portalı öğrenci ekranında açar.
+  - `POST /api/sinif/sinav-bitir`: Açık sınav oturumlarının tümünü kapatır ve
+    tarayıcı internet kısıtını kaldırır.
+- **Öğrenci Sınav API'leri (`portal.py`):** `/api/sinavlar`,
+  `/api/sinavlar/{id}/baslat`, `/api/sinav-oturum/{id}/cevap` (otomatik kayıt),
+  `/api/sinav-oturum/{id}/olay` (odak kaybı kaydı),
+  `/api/sinav-oturum/{id}/teslim`, `/api/sinav-oturum/{id}/sonuc` ve
+  `/api/sinav-gorsel/{sinav_id}/{dosya_adi}`.
+
 ### Yönetim Uygulaması Yedekleme ve Başka Bilgisayara Taşıma
 
 Öğretmen bilgisayarını yenilerken, formatlarken veya düzenli yedek alırken **Kurulum, Okul & Öğretmen** ekranındaki **Yönetim Uygulaması Yedekleme ve Başka Bilgisayara Taşıma** bölümünü veya komut satırını kullanabilirsiniz.
@@ -585,7 +740,7 @@ servistir (`pardus-sinif-odev.service`).
 - **Envanter ve Yapılandırma (`envanter.db`):** Bilgisayar listesi, IP/MAC/hostname kayıtları, öğretmen hesapları, okul kimliği, zamanlı kapatma planları ve kayıtlı SSH komutları (SQLite Online Backup API ile atomik olarak alınır).
 - **Uygulama SSH Anahtar Çifti (`uygulama_ed25519` & `.pub`):** Öğrenci bilgisayarlarıyla kurulu güven ilişkisi korunduğu için yeni öğretmen bilgisayarında **öğrenci bilgisayarlarını yeniden hazırlamanıza gerek kalmaz**.
 - **Veyon & Duvar Kâğıdı Galerisi:** Yüklü Veyon `.deb` paketi, Veyon RSA public key ve duvar kâğıdı galerisi görselleri.
-- **Ödev Portalı Verileri (`odev.db` ve `teslimler/`):** Sınıflar, öğrenci listeleri, giriş kodları ve teslim edilen ödev dosyaları (isteğe bağlı).
+- **Ödev ve Sınav Verileri (`odev.db` ve `teslimler/`):** Sınıflar, öğrenci listeleri, giriş kodları, ödevler, `sinav*` sınav kayıtları ve teslim edilen ödev dosyaları (isteğe bağlı). Tam yedek için `/var/lib/pardus-sinif-odev/` dizininin tamamı da ayrıca yedeklenebilir (bkz. aşağıdaki elle yedekleme adımları).
 - **Kurulum Paketi (`pardus-sinif-yonetimi_<sürüm>_amd64.deb`):** Yedeğin içine doğrudan gömülür (kurulu sistemde `/opt/pardus-sinif-yonetimi` üzerinden otomatik yeniden paketlenebilir).
 - **Sıfırdan Kurulum Betiği (`yedekten-kur.sh`) ve `manifest.json`:** Tüm dosyaların SHA-256 bütünlük özetleri ve tek komutla kurulum betiği.
 
@@ -619,9 +774,12 @@ sudo pardus-sinif-yonetimi --yedek-listele            # Sunucudaki yedekleri lis
 sudo pardus-sinif-yonetimi --geri-yukle YEDEK.tar.gz  # Yedekten geri yükler
 ```
 
-### Sadece ödev verisini elle yedekleme ve geri yükleme
+### Sadece ödev ve sınav verisini elle yedekleme ve geri yükleme
 
-Öğretmen PC'deki tek kopya yedek değildir. Tam yedek için:
+Öğretmen PC'deki tek kopya yedek değildir. `/var/lib/pardus-sinif-odev/` yedeği
+`odev.db` içindeki tüm ödev ve ders sonu sınavı (`sinav*`) verilerini,
+`teslimler/` arşivini ve `sinav_gorselleri/` altındaki sınav görsellerini de
+kapsar. Tam yedek için:
 
 ```bash
 sudo systemctl stop pardus-sinif-odev pardus-sinif-yonetimi
@@ -640,7 +798,7 @@ sudo chmod 2770 /var/lib/pardus-sinif-odev
 sudo systemctl start pardus-sinif-odev pardus-sinif-yonetimi
 ```
 
-`apt purge` ödev verisini ve `pardus-odev` kullanıcısını **silmez**; kalıcı silmek
+`apt purge` ödev/sınav verileri ile `pardus-odev` kullanıcısını **silmez**; kalıcı silmek
 için ayrıca `sudo rm -rf /var/lib/pardus-sinif-odev && sudo userdel pardus-odev`.
 
 ## Okul Kimliği ve Yetkili Öğretmen Hesapları
@@ -651,8 +809,8 @@ Lab Kaptanı, bir laboratuvarı birden fazla öğretmenin veya zümrenin güvenl
 
 - **Okul Kimliği ve Laboratuvar Tanımı:** Okul adı, il, ilçe ve laboratuvar adı yapılandırılır; ödev portalı karşılama ekranında, yazdırılan teslim fişlerinde ve arşiv raporlarında bu kurumsal kimlik kullanılır.
 - **Öğretmen Rolleri:**
-  - **Admin Öğretmen:** Tüm ayarları, şifreleri, sistem yedeklemeyi, Veyon yapılandırmasını ve mağaza ayarlarını yönetebilir.
-  - **Öğretmen (Ders Öğretmeni):** Günlük ders akışı araçlarını (Sınıf Masası, ekran kilitleme, duyuru gönderme, dosya ve ödev dağıtımı, ders sonu temizliği) kullanabilir; tehlikeli sistem ayarları ve admin yetkileri gizlenir.
+  - **Admin Öğretmen:** Tüm ayarları, şifreleri, sistem yedeklemeyi, Veyon/kurulum adımlarını, denetim kayıtlarını ve mağaza/serbest uçbirim ayarlarını yönetebilir.
+  - **Öğretmen (Ders Öğretmeni):** Ek yetkisiz olarak günlük ders akışı araçlarını (Sınıf Masası, Sınıf Haritası, ekran kilitleme, duyuru gönderme, ses kontrolü, internet kısıtı, dosya/ödev dağıtımı, Ders Sonu Sınavı `M3-S3`, ders sonu temizliği, güç ve zamanlı kapatma `M2-S4`/`M2-S5`) kullanabilir. İsteğe bağlı **`paket_gorunum`** ek yetkisi `M2-S2`/`M2-S3` ekranlarını, **`komut_gonder`** ek yetkisi ise Komut Mağazası ve Serbest Uçbirimi (`M2-S6`) açar; diğer yönetici ayarları ve denetim kayıtları gizlenir ve API düzeyinde `403` ile korunur.
 - **Güvenli Parola Değişimi:** Öğretmenler kendi oturum parolalarını bağımsız olarak değiştirebilir. Admin öğretmen diğer öğretmenlerin rollerini ve durumlarını yönetebilir.
 
 
@@ -683,6 +841,7 @@ Lab Kaptanı, bir laboratuvarı birden fazla öğretmenin veya zümrenin güvenl
 - sshd izni: `sudo rm /etc/ssh/sshd_config.d/pardus-sinif-yonetimi.conf && sudo systemctl reload ssh`
 - Görünüm/giriş: Görünüm ve Giriş sayfasında “İşlem yönü: kaldır”; ya da `sudo rm /etc/dconf/db/local.d/9[123]-pardus-sinif-* /etc/dconf/db/local.d/locks/pardus-sinif-* && sudo dconf update`,
   `sudo cp /var/lib/pardus-sinif-yonetimi/ayar-yedekleri/daemon.conf.ilk /etc/gdm3/daemon.conf`.
+- Tarayıcı eklentisi ve internet kısıtı: Panelden **Tarayıcı eklentisini kaldır** (`POST /api/internet/eklenti`, `eylem="kaldir"`) çalıştırın ya da öğrenci PC'de root olarak `/etc/chromium/policies/managed/pardus-lab-*.json` (varsa `/etc/opt/chrome/policies/managed/pardus-lab-*.json`), `/etc/firefox/policies/policies.json`, `/usr/lib/mozilla/managed-storage/<gecko_id>.json`, `/usr/share/pardus-lab-eklenti/` ve varsa `/usr/lib/firefox-esr/defaults/pref/autoconfig.js` + `/usr/lib/firefox-esr/pardus-lab.cfg` (ve `/usr/lib/firefox/` altındaki eşleniklerini) silin; ses kontrolü geçici kaydı kalmışsa `/var/lib/pardus-sinif-yonetimi/ses-durumu.json` dosyasını kaldırın.
 - Silinen yönetim hesabını geri getirmek: `hesap-yedekleri/<hesap>-<tarih>.json`
   içindeki passwd/group satırlarıyla hesabı yeniden oluşturup arşivi `/home` altına açın.
 - Yeni uygulama anahtarı için `/var/lib/pardus-sinif-yonetimi/anahtar/` içeriğini
@@ -691,15 +850,19 @@ Lab Kaptanı, bir laboratuvarı birden fazla öğretmenin veya zümrenin güvenl
 ## Güncelleme ve kaldırma
 
 - **Güncelleme:** yeni paketi aynı komutla kurun (`sudo dpkg -i ...`). Veriler, port ve
-  ayarlar korunur. Veritabanı şeması açılışta kendiliğinden güncellenir (0.4.0: korunan
-  cihaz, giriş yöneticisi, yönetim hesapları, oturum, gizleme, otomatik giriş, görünüm,
-  erişim sütunları; `bulunan` ve `paket` tabloları). 0.3.x ile hazırlanan ve sudo'su
-  parola isteyen bilgisayarlar Bilgisayarları Hazırla sayfasından bir kez yeniden hazırlanmalıdır.
+  ayarlar korunur. Veritabanı şemaları açılışta kendiliğinden güncellenir:
+  `envanter.db` için yeni sütunlar (`cihaz.harita_x`, `cihaz.harita_y`,
+  `cihaz.ses_durumu`, `cihaz.internet_durumu` dahil önceki sürüm göçleri) ve
+  `odev.db` için ders sonu sınavı tabloları (`sinav`, `sinav_soru`,
+  `sinav_oturum`, `sinav_cevap`, `sinav_olay`) otomatik uygulanır. 0.3.x ile
+  hazırlanan ve sudo'su parola isteyen bilgisayarlar Bilgisayarları Hazırla
+  sayfasından bir kez yeniden hazırlanmalıdır.
 - **Kaldırma:** `sudo apt remove pardus-sinif-yonetimi` — uygulama kaldırılır,
   envanter/anahtar/ayarlar **korunur**.
 - **Tam silme:** `sudo apt purge pardus-sinif-yonetimi` — veriler, port ayarı ve
-  `pardus-sinif` kullanıcısı da silinir. Öğrenci PC'lerdeki anahtar, sudoers ve
-  yedekler bu işlemle silinmez; önce Envanter'den anahtarları kaldırın (bkz. Geri alma).
+  `pardus-sinif` kullanıcısı da silinir. Öğrenci PC'lerdeki anahtar, sudoers,
+  tarayıcı eklentisi/politikaları ve yedekler bu işlemle silinmez; önce Envanter'den
+  anahtarları ve tarayıcı eklentisini kaldırın (bkz. Geri alma).
 
 ## Paketi üretme (geliştirici)
 

@@ -249,7 +249,7 @@ def uygulama_ekle(agac: Agac) -> None:
             continue
         goreli = yol.relative_to(KOK).as_posix()
         veri = yol.read_bytes()
-        if yol.suffix in (".py", ".html", ".js", ".css", ".md", ".txt", ".svg"):
+        if yol.suffix in (".py", ".html", ".js", ".css", ".md", ".txt", ".svg", ".json", ".sh"):
             veri = lf(veri)
         agac.dosya(f"{OPT}/{goreli}", veri, 0o644)
     for kaynak, (hedef, izin) in SISTEM_DOSYALARI.items():
@@ -406,13 +406,19 @@ def dogrula(deb: Path) -> None:
         adlar = {u.name: u for u in tf.getmembers()}
     for gerekli in (f"./{OPT}/python/bin/python3.12", f"./{OPT}/uygulama/ana.py",
                     f"./{OPT}/uygulama/odev/portal.py", f"./{OPT}/uygulama/odev/arayuz/portal.js",
+                    f"./{OPT}/uygulama/odev/sinavlar.py", f"./{OPT}/uygulama/odev/sinav_api.py",
                     "./lib/systemd/system/pardus-sinif-odev.service",
                     f"./{OPT}/uygulama/uzak/yedek.py", f"./{OPT}/uygulama/uzak/hazirlik.py",
                     f"./{OPT}/uygulama/uzak/gorunum.py", f"./{OPT}/uygulama/uzak/paket.py",
                     f"./{OPT}/uygulama/uzak/veyon.py", f"./{OPT}/uygulama/veyon.py",
                     f"./{OPT}/uygulama/arayuz/veyon.js", f"./{OPT}/uygulama/arayuz/guc.js",
+                    f"./{OPT}/uygulama/arayuz/harita.js", f"./{OPT}/uygulama/arayuz/internet.js",
+                    f"./{OPT}/uygulama/arayuz/sinavlar.js",
                     f"./{OPT}/uygulama/uzak/guc_ayar.py", f"./{OPT}/uygulama/guc_ayar.py",
                     f"./{OPT}/uygulama/uzak/sinif.py", f"./{OPT}/uygulama/sinif_araclari.py",
+                    f"./{OPT}/uygulama/internet_filtre.py", f"./{OPT}/uygulama/eklenti/paketle.py",
+                    f"./{OPT}/uygulama/eklenti/ortak/background.js",
+                    f"./{OPT}/uygulama/eklenti/ortak/schema.json",
                     f"./{OPT}/uygulama/komutlar.py", f"./{OPT}/uygulama/sistem_yedek.py",
                     f"./{OPT}/uygulama/arayuz/referans.js", f"./{OPT}/uygulama/arayuz/belirtecler.css",
                     f"./{SITE}/fastapi/__init__.py",

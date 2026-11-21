@@ -31,6 +31,7 @@ def yollar() -> dict[str, Path]:
         "veritabani": ODEV_DIZINI / "odev.db",
         "gecici": ODEV_DIZINI / "gecici",
         "teslimler": ODEV_DIZINI / "teslimler",
+        "sinav_gorselleri": ODEV_DIZINI / "sinav_gorselleri",
     }
 
 

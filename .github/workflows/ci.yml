@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
 
       - name: Bağımlılıklar
-        run: pip install -r paketleme/requirements.txt pytest
+        run: pip install -r paketleme/requirements.txt pytest httpx
 
       - name: Üretilen dosyalar güncel mi?
         run: |

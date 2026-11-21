@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ödev Teslim</title>
+<title>Ödev Teslim ve Sınav Portalı</title>
 <link rel="stylesheet" href="/statik/portal.css">
 </head>
 <body>
 <header class="ust">
-  <h1>Ödev Teslim</h1>
+  <h1>Ödev Teslim &amp; Sınav</h1>
   <div id="kimlik" class="kimlik gizli">
     <span id="kimlik-metin"></span>
     <button id="cikis" class="ikincil">Çıkış</button>
@@ -18,20 +18,48 @@
 <main>
   <!-- Giriş -->
   <section id="giris" class="kart dar gizli" aria-labelledby="giris-baslik">
-    <h2 id="giris-baslik">Giriş</h2>
-    <p>Öğretmeninizin verdiği <strong>teslim kodu</strong> ile giriş yapın.</p>
-    <form id="giris-formu">
-      <label for="g-sinif">Sınıf</label>
-      <select id="g-sinif" required></select>
-      <label for="g-numara">Öğrenci numarası</label>
-      <input id="g-numara" type="text" inputmode="numeric" autocomplete="off" required maxlength="12">
-      <label for="g-kod">Teslim kodu</label>
-      <input id="g-kod" type="text" autocomplete="off" autocapitalize="characters"
-             spellcheck="false" placeholder="ABCD-2345" required maxlength="12">
-      <button class="birincil" type="submit">Giriş yap</button>
-    </form>
+    <h2 id="giris-baslik">Öğrenci Girişi</h2>
+    <div class="giris-sekmeler" role="tablist" aria-label="Giriş yöntemi">
+      <button type="button" id="tab-giris-kod" class="sekme-dugme aktif" role="tab" aria-selected="true">Teslim Kodu</button>
+      <button type="button" id="tab-giris-pin" class="sekme-dugme" role="tab" aria-selected="false">Sınav PIN'i</button>
+    </div>
+
+    <div id="giris-kod-panel">
+      <p>Öğretmeninizin verdiği <strong>teslim kodu</strong> ile ödev ve sınavlara giriş yapın.</p>
+      <form id="giris-formu">
+        <label for="g-sinif">Sınıf</label>
+        <select id="g-sinif" required></select>
+        <label for="g-numara">Öğrenci numarası</label>
+        <input id="g-numara" type="text" inputmode="numeric" autocomplete="off" required maxlength="12">
+        <label for="g-kod">Teslim kodu</label>
+        <input id="g-kod" type="text" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" placeholder="ABCD-2345" required maxlength="12">
+        <button class="birincil" type="submit">Giriş yap</button>
+      </form>
+    </div>
+
+    <div id="giris-pin-panel" class="gizli">
+      <p>Öğretmeninizin paylaştığı <strong>6 karakterli Sınav PIN'i</strong> ile doğrudan sınava girin.</p>
+      <form id="sinav-giris-formu">
+        <label for="sg-sinif">Sınıf</label>
+        <select id="sg-sinif" required></select>
+        <label for="sg-numara">Öğrenci numarası</label>
+        <input id="sg-numara" type="text" inputmode="numeric" autocomplete="off" required maxlength="12">
+        <label for="sg-pin">Sınav PIN'i</label>
+        <input id="sg-pin" type="text" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" placeholder="K7M-4P9" required maxlength="12">
+        <button class="birincil" type="submit">Sınava Gir</button>
+      </form>
+    </div>
+
     <p id="giris-hata" class="hata" role="alert"></p>
   </section>
+
+  <!-- Giriş sonrası üst sekmeler -->
+  <nav id="portal-sekmeler" class="portal-sekmeler gizli" aria-label="Portal bölümleri">
+    <button type="button" id="sekme-odevler" class="sekme-dugme aktif">📚 Ödevlerim</button>
+    <button type="button" id="sekme-sinavlar" class="sekme-dugme">📝 Sınavlarım <span id="sinav-rozet" class="rozet gizli">0</span></button>
+  </nav>
 
   <!-- Ödev listesi -->
   <section id="liste" class="gizli" aria-labelledby="liste-baslik">
@@ -102,6 +130,60 @@
     <div class="kart">
       <h3>Önceki teslimlerim</h3>
       <div id="gecmis"><p class="ipucu">Henüz teslim yok.</p></div>
+    </div>
+  </section>
+
+  <!-- Sınav listesi -->
+  <section id="sinav-liste" class="gizli" aria-labelledby="sinav-liste-baslik">
+    <h2 id="sinav-liste-baslik">Sınavlarım</h2>
+    <p id="sinav-liste-bos" class="ipucu gizli">Şu anda açık bir sınavınız yok.</p>
+    <div id="sinav-kartlari" class="kart-listesi"></div>
+  </section>
+
+  <!-- Aktif sınav ekranı -->
+  <section id="sinav-ekrani" class="gizli" aria-labelledby="s-baslik">
+    <div class="sinav-ust-cubuk">
+      <div>
+        <h2 id="s-baslik">Sınav</h2>
+        <p id="s-bilgi" class="ipucu"></p>
+      </div>
+      <div class="sinav-durum-kutu">
+        <span id="s-sayac" class="sayac" aria-live="polite">--:--</span>
+        <span id="s-kayit-durum" class="kayit-durum">Hazır</span>
+      </div>
+    </div>
+
+    <div id="s-odak-uyari" class="odak-uyari gizli" role="alert">
+      <strong>⚠️ Ekran uyarısı:</strong> Başka pencereye veya sekmeye geçiş algılandı (<span id="s-odak-sayi">0</span>). Sınav ekranından ayrılmayın; öğretmen ekranına bildirim iletilir.
+    </div>
+
+    <div id="s-harita" class="soru-harita" aria-label="Soru navigasyonu"></div>
+
+    <article id="s-soru-alani" class="kart soru-karti"></article>
+
+    <div class="sinav-alt-cubuk">
+      <button type="button" id="s-onceki" class="ikincil">← Önceki</button>
+      <span id="s-ilerleme-metin" class="ipucu">1 / 1</span>
+      <div class="sinav-alt-sag">
+        <button type="button" id="s-sonraki" class="ikincil">Sonraki →</button>
+        <button type="button" id="s-teslim" class="birincil">✓ Sınavı Bitir ve Teslim Et</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sınav sonuç ekranı -->
+  <section id="sinav-sonuc" class="gizli" aria-labelledby="ss-baslik">
+    <div class="kart sonuc-karti">
+      <h2 id="ss-baslik">Sınav Teslim Edildi</h2>
+      <p id="ss-mesaj" class="sonuc-ozet"></p>
+      <div id="ss-puan-kutu" class="puan-kutu gizli">
+        <div class="puan-buyuk" id="ss-puan-deger">0 / 0</div>
+        <div id="ss-puan-alt" class="ipucu"></div>
+      </div>
+      <div id="ss-detay" class="sonuc-detay gizli"></div>
+      <div class="sonuc-eylemler">
+        <button type="button" id="ss-listeye-don" class="ikincil">← Listeye Dön</button>
+      </div>
     </div>
   </section>
 

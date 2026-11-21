@@ -225,7 +225,7 @@ function sayfaYetkiliMi(kod) {
   const ogr = Uyg.ogretmen;
   if (!ogr || ogr.rol === "admin") return true;
   const yetkiler = Array.isArray(ogr.yetkiler) ? ogr.yetkiler : [];
-  if (["M1-S1", "M2-S1", "M2-S4", "M2-S5", "M3-S1", "M3-S2"].includes(kod)) return true;
+  if (["M1-S1", "M2-S1", "M2-S4", "M2-S5", "M3-S1", "M3-S2", "M3-S3"].includes(kod)) return true;
   if (kod === "M4-S1") return false; // Yalnızca Admin rolündeki öğretmenler görebilir (Soru 1 kararı)
   if (["M2-S2", "M2-S3"].includes(kod)) return yetkiler.includes("paket_gorunum");
   if (kod === "M2-S6") return true; // Araç Mağazası tüm öğretmenlere açıktır; yetki kontrolü çalıştırma anında yapılır.
@@ -250,6 +250,15 @@ const SEZGISEL_MENULER = [
         alt: "Teslimler, Materyal, Öğrenci Kartları",
         sayfalar: [
           ["M3-S1", "📚 Ödev Teslimleri & Masaüstüne Dağıtım"],
+        ],
+      },
+      {
+        id: "nav-sinav",
+        emoji: "📝",
+        baslik: "Ders Sonu Sınavı",
+        alt: "Soru Bankası, Canlı Takip & Analiz",
+        sayfalar: [
+          ["M3-S3", "📝 Ders Sonu Sınavı"],
         ],
       },
       {
@@ -860,10 +869,11 @@ class CihazTablosu {
   /** Laboratuvar + arama + ek filtre (sayfalama hariç) */
   filtreli() {
     const a = this.arama.trim().toLocaleLowerCase("tr-TR");
-    return Veri.cihazlar.filter((c) => labKapsami(c)
+    const liste = Veri.cihazlar.filter((c) => labKapsami(c)
       && (!a || [c.ad, c.ip, c.hostname, c.etiket, satirKimligi(c)].some((x) => (x || "").toLocaleLowerCase("tr-TR").includes(a)))
       && (!this.yalnizSecili || Secim.kume.has(c.id))
       && (!this.ayar.ekFiltre || this.ayar.ekFiltre(c)));
+    return this.ayar.sirala ? this.ayar.sirala(liste) : liste;
   }
 
   gorunen() {
@@ -1099,7 +1109,13 @@ const IS_ADLARI = {
   sinif_ekran_kilitle: "Öğrenci ekranlarını kilitleme", sinif_ekran_ac: "Ekran kilitlerini açma",
   sinif_duyuru: "Sınıf duyurusu gönderme", sinif_internet_kisitla: "İnternet erişimini kısıtlama",
   sinif_internet_ac: "İnternet erişimini açma", sinif_masaustu_url: "Masaüstüne web kısayolu dağıtma",
+  sinif_ses_sessiz: "Öğrenci bilgisayarlarını sessize alma", sinif_ses_kis: "Öğrenci sesini kısma",
+  sinif_ses_geri: "Sesi eski haline getirme",
+  sinif_eklenti_kur: "Tarayıcı kısıt eklentisini kurma/güncelleme",
+  sinif_eklenti_kaldir: "Tarayıcı kısıt eklentisini kaldırma",
+  sinif_eklenti_durum: "Tarayıcı eklenti durumunu denetleme",
   sinif_masaustu_dosya: "Masaüstüne ders materyali dağıtma",
+  sinif_sinav_baslat: "Sınavı başlatma ve öğrenci ekranlarına açma",
   ssh_komut: "SSH bash komutu çalıştırma", hosts_ekle: "/etc/hosts adres kaydı dağıtma",
 };
 const HEDEF_ROZETI = { basarili: ["✓", "iyi"], basarisiz: ["✗", "kotu"], atlandi: ["→", "notr"] };
@@ -1331,6 +1347,14 @@ function pcKutucugu(c, { secili = false, pasif = false, ek = null } = {}) {
   if (g && g.uyku_kapali) rozetler.append(el("span", { class: "mini iyi", title: "Uyku kapalı: boşta uykuya geçmez" }, ikon("ay", "ikon mini-ikon"), "uyku yok"));
   else if (g && g.uyku_kapali === false) rozetler.append(el("span", { class: "mini orta", title: "Uyku açık: boşta uykuya geçip erişilemez olabilir (M2-S4)" }, ikon("ay", "ikon mini-ikon"), "uyku açık"));
   if (g && g.planlar && g.planlar.length) rozetler.append(el("span", { class: "mini", title: g.planlar.map((p) => p.etiket).join(" · ") }, ikon("saat", "ikon mini-ikon"), String(g.planlar.length)));
+  const ses = c.ses_durumu;
+  if (ses && ses.eylem === "sessiz") rozetler.append(el("span", { class: "mini orta", title: "Ses öğretmen tarafından kapatıldı", metin: "🔇 Sessiz" }));
+  else if (ses && ses.eylem === "kis") rozetler.append(el("span", { class: "mini orta", title: `Ses düzeyi %${ses.seviye ?? 20}`, metin: `🔉 %${ses.seviye ?? 20}` }));
+  const net = c.internet_durumu;
+  if (net && net.kip && net.kip !== "acik") {
+    const netEtiket = net.kip === "beyaz_liste" ? "🔒 Sınav/Beyaz Liste" : `🌐 Kısıtlı`;
+    rozetler.append(el("span", { class: "mini orta", title: `İnternet: ${net.profil || net.kip}`, metin: netEtiket }));
+  }
   if (c.yinelenen_kimlik) rozetler.append(el("span", { class: "mini kotu", metin: "klon kimlik!" }));
 
   const ekranGorseli = pcEkrani(d);

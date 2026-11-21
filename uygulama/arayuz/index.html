@@ -159,7 +159,14 @@
             <span class="eylem-ikon" aria-hidden="true">🌐</span>
             <span class="eylem-metin">
               <strong id="m1s1-internet-baslik" class="eylem-baslik">İnterneti Kısıtla</strong>
-              <small class="eylem-alt">Dış ağı kapatır; yalnız yerel ağ ve ödev açık kalır</small>
+              <small class="eylem-alt">Tarayıcı eklentisi &amp; kategori kısıtlarını yönetir</small>
+            </span>
+          </button>
+          <button id="m1s1-ses" type="button" class="sezgisel-eylem-kart" data-ui-id="M1-S1-B25">
+            <span class="eylem-ikon" aria-hidden="true">🔇</span>
+            <span class="eylem-metin">
+              <strong class="eylem-baslik">Ses Kontrolü</strong>
+              <small class="eylem-alt">Öğrenci PC seslerini sessize al, kıs veya eski haline getir</small>
             </span>
           </button>
           <button id="m1s1-hizli-dosya" type="button" class="sezgisel-eylem-kart">
@@ -203,6 +210,7 @@
           <div class="gorunum-secimi" role="group" aria-label="Görünüm">
             <button id="m1s1-kip-kutucuk" type="button" class="kucuk" data-ui-id="M1-S1-B18" aria-pressed="true">🖥️ Ekran Kutucukları</button>
             <button id="m1s1-kip-tablo" type="button" class="kucuk" data-ui-id="M1-S1-B19" aria-pressed="false">📋 Liste</button>
+            <button id="m1s1-kip-harita" type="button" class="kucuk" data-ui-id="M1-S1-B26" aria-pressed="false">🗺️ Sınıf Haritası</button>
           </div>
         </div>
         <div id="m1s1-gosterge" class="durum-gostergesi" aria-label="Durum renkleri (tıklayınca süzer)"></div>
@@ -218,9 +226,15 @@
           </select>
           <label class="satir-ici" for="m1s1-veyon-filtre">Veyon</label>
           <select id="m1s1-veyon-filtre" data-ui-id="M1-S1-B17"></select>
+          <label class="satir-ici" for="m1s1-siralama">Sıralama</label>
+          <select id="m1s1-siralama" data-ui-id="M1-S1-B27">
+            <option value="ad">Ad / IP Sırası</option>
+            <option value="harita">Sınıf Haritasına Göre</option>
+          </select>
           <button id="m1s1-filtre-temizle" type="button" class="ikincil kucuk" data-ui-id="M1-S1-B6">Filtreleri temizle</button>
         </div>
         <div id="m1s1-tablo" class="tablo-kap"></div>
+        <div id="m1s1-harita" class="tablo-kap harita-kap" hidden></div>
       </section>
 
       <!-- ================================================= M1-S2 Bilgisayarları Hazırla -->
@@ -1415,6 +1429,97 @@
         </div>
       </section>
 
+      <!-- ================================================= M3-S3 Ders Sonu Sınavı -->
+      <section id="sayfa-M3-S3" class="sayfa" data-ui-id="M3-S3" hidden>
+        <header class="sayfa-baslik">
+          <h1>📝 Ders Sonu Sınavı</h1>
+          <p class="sayfa-aciklama">Kısa ders sonu sınavları oluşturun, soruları yönetin, öğrencilerin tarayıcısını sınava kilitleyin ve sonuçları canlı takip edip analiz edin.</p>
+        </header>
+
+        <!-- PANEL 1: Sınav Listesi -->
+        <div id="m3s3-liste-panel">
+          <div class="secim-yeri" data-islem="sinif"></div>
+          <div class="arac-cubugu">
+            <button id="m3s3-yeni-sinav" type="button" class="birincil" data-ui-id="M3-S3-B1">+ Yeni Sınav</button>
+            <button id="m3s3-yenile" type="button" class="ikincil" data-ui-id="M3-S3-B2">↻ Yenile</button>
+            <label for="m3s3-sinif-filtre" class="satir-ici"><strong>Sınıf:</strong></label>
+            <select id="m3s3-sinif-filtre" data-ui-id="M3-S3-B3">
+              <option value="">Tüm sınıflar</option>
+            </select>
+          </div>
+          <div id="m3s3-sinav-tablo" class="tablo-kap"></div>
+        </div>
+
+        <!-- PANEL 2: Soru Bankası / Düzenleme -->
+        <div id="m3s3-duzenle-panel" hidden>
+          <div class="arac-cubugu">
+            <button id="m3s3-duzenle-geri" type="button" class="ikincil" data-ui-id="M3-S3-B4">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <button id="m3s3-yeni-soru" type="button" class="birincil" data-ui-id="M3-S3-B5">+ Soru ekle</button>
+            <button id="m3s3-ice-aktar" type="button" class="ikincil" data-ui-id="M3-S3-B6">📥 Toplu içe aktar (Aiken/CSV/JSON)</button>
+            <button id="m3s3-duzenle-baslat" type="button" class="birincil" data-ui-id="M3-S3-B7">🚀 Sınıfta Başlat</button>
+          </div>
+          <div class="kart alt-bosluk">
+            <div class="sinav-baslik-satir">
+              <div>
+                <h2 id="m3s3-duzenle-baslik" class="sifir-alt"></h2>
+                <p id="m3s3-duzenle-ozet" class="ipucu sifir-alt"></p>
+              </div>
+              <span id="m3s3-duzenle-pin" class="rozet mavi" hidden></span>
+            </div>
+          </div>
+          <div id="m3s3-soru-listesi" class="soru-bankasi-liste"></div>
+        </div>
+
+        <!-- PANEL 3: Canlı Sınav Takibi -->
+        <div id="m3s3-takip-panel" hidden>
+          <div class="arac-cubugu">
+            <button id="m3s3-takip-geri" type="button" class="ikincil" data-ui-id="M3-S3-B8">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <button id="m3s3-takip-baslat" type="button" class="birincil" data-ui-id="M3-S3-B21">🚀 Sınıfta Başlat / Ekranlara Aç</button>
+            <button id="m3s3-ek-sure-tum" type="button" class="ikincil" data-ui-id="M3-S3-B22">⏱️ Tümüne +5 dk ekle</button>
+            <button id="m3s3-takip-analiz" type="button" class="ikincil" data-ui-id="M3-S3-B24">📈 Analiz &amp; Notlar</button>
+            <button id="m3s3-herkesi-bitir" type="button" class="tehlikeli" data-ui-id="M3-S3-B23">⏹ Sınavı Bitir</button>
+          </div>
+          <div class="kart alt-bosluk">
+            <div class="sinav-baslik-satir">
+              <div>
+                <h2 id="m3s3-takip-baslik" class="sifir-alt"></h2>
+                <p id="m3s3-takip-bilgi" class="ipucu sifir-alt"></p>
+              </div>
+              <span id="m3s3-takip-pin" class="rozet mavi" hidden></span>
+            </div>
+            <div id="m3s3-takip-ozet" class="ozet-kartlar ust-bosluk"></div>
+          </div>
+          <div id="m3s3-takip-tablo" class="tablo-kap"></div>
+        </div>
+
+        <!-- PANEL 4: Sınav Analizi ve Rapor -->
+        <div id="m3s3-analiz-panel" hidden>
+          <div class="arac-cubugu yazdirma-gizle">
+            <button id="m3s3-analiz-geri" type="button" class="ikincil" data-ui-id="M3-S3-B9">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <a id="m3s3-csv-indir" class="dugme ikincil" href="#" download data-ui-id="M3-S3-B28">📥 Not Çizelgesi CSV İndir</a>
+            <button id="m3s3-yazdir" type="button" class="birincil" data-ui-id="M3-S3-B29">🖨️ Raporu Yazdır / PDF</button>
+          </div>
+          <div id="m3s3-analiz-rapor" class="sinav-analiz-rapor">
+            <div class="kart alt-bosluk">
+              <h2 id="m3s3-analiz-baslik" class="sifir-alt"></h2>
+              <p id="m3s3-analiz-bilgi" class="ipucu sifir-alt"></p>
+              <div id="m3s3-analiz-ozet" class="ozet-kartlar ust-bosluk"></div>
+            </div>
+            <div class="kart alt-bosluk">
+              <h3>Soru Güçlüğü ve Doğru Oranları</h3>
+              <div id="m3s3-analiz-sorular" class="tablo-kap"></div>
+            </div>
+            <div class="kart">
+              <h3>Öğrenci Not Çizelgesi</h3>
+              <div id="m3s3-analiz-ogrenciler" class="tablo-kap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================================================= M4-S1 İşlem Geçmişi -->
       <section id="sayfa-M4-S1" class="sayfa" data-ui-id="M4-S1" hidden>
         <header class="sayfa-baslik">
@@ -1808,6 +1913,110 @@ sudo bash yedekten-kur.sh</pre>
   </form>
 </dialog>
 
+<dialog id="ses-penceresi">
+  <form method="dialog">
+    <h2>🔇 Öğrenci PC Ses Kontrolü</h2>
+    <p class="ipucu">Seçili öğrenci bilgisayarlarının ses düzeyini değiştirin. Önceki ses düzeyi kaydedildiği için dilediğinizde tek tıkla <strong>Eski Haline Getir</strong>ebilirsiniz.</p>
+    <div class="ses-dugme-izgara">
+      <button id="ses-btn-sessiz" type="button" class="tehlikeli" data-ui-id="M1-S1-B37">🔇 Tamamen Sessize Al (%0)</button>
+      <button id="ses-btn-geri" type="button" class="birincil" data-ui-id="M1-S1-B39">🔊 Eski Haline Getir</button>
+    </div>
+    <div class="ses-kis-kutu ust-bosluk">
+      <label for="ses-seviye-giris">Ses Düzeyini Kıs: <strong id="ses-seviye-etiket">%20</strong></label>
+      <div class="arac-cubugu">
+        <input id="ses-seviye-giris" type="range" min="0" max="100" step="5" value="20">
+        <button id="ses-btn-kis" type="button" class="ikincil" data-ui-id="M1-S1-B38">🔉 Bu Düzeye Kıs</button>
+      </div>
+    </div>
+    <div class="pencere-butonlar">
+      <button value="kapat" class="ikincil" data-ui-id="M1-S1-B40">Kapat</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="internet-penceresi" class="genis">
+  <form method="dialog">
+    <h2>🌐 İnternet Kısıtı &amp; Tarayıcı Eklentisi Yönetimi</h2>
+    <p class="ipucu">Kısıtlamalar sıfır güvenlik duvarı (iptables) kuralıyla doğrudan <strong>Chromium ve Firefox tarayıcı eklentisi</strong> ile yönetilen politikalar üzerinden uygulanır.</p>
+
+    <div class="alt-sekmeler" role="tablist">
+      <button id="inet-sekme-kisit" type="button" class="alt-sekme aktif" role="tab" aria-selected="true" data-ui-id="M1-S1-B41">
+        🛡️ Kısıt &amp; Kategoriler
+      </button>
+      <button id="inet-sekme-eklenti" type="button" class="alt-sekme" role="tab" aria-selected="false" data-ui-id="M1-S1-B42">
+        🧩 Tarayıcı Eklentisi Dağıtımı
+      </button>
+    </div>
+
+    <div id="inet-panel-kisit">
+      <div class="inet-profil-satir">
+        <strong class="satir-ici">Hazır Profiller:</strong>
+        <div id="inet-profiller" class="dugme-grubu"></div>
+      </div>
+
+      <div class="arac-cubugu ust-bosluk">
+        <label for="inet-kip" class="satir-ici">Kısıt Kipi</label>
+        <select id="inet-kip">
+          <option value="kara_liste">Kara Liste (Seçili kategoriler ve siteler kapalı)</option>
+          <option value="beyaz_liste">Beyaz Liste / Sınav Kilidi (Yalnız izinli siteler &amp; yerel ağ açık)</option>
+          <option value="acik">Serbest (Tüm kısıtları kaldır)</option>
+        </select>
+        <label class="onay-kutusu satir-ici">
+          <input id="inet-gizli-engelle" type="checkbox" checked> Gizli Sekme ve DoH baypasını kapat
+        </label>
+      </div>
+
+      <p id="inet-beyaz-not" class="uyari-kutusu" hidden>
+        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalı (<code>ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
+      </p>
+
+      <div id="inet-kategoriler-bolum" class="ust-bosluk">
+        <strong>Engellenecek Kategoriler</strong>
+        <div id="inet-kategoriler" class="inet-kategori-izgara ust-bosluk"></div>
+      </div>
+
+      <div class="iki-sutun ust-bosluk">
+        <div>
+          <label for="inet-ek-engelli">Özel Engellenecek Alan Adları (her satıra bir site)</label>
+          <textarea id="inet-ek-engelli" rows="4" placeholder="ornek-oyun.com&#10;kopya-sitesi.net"></textarea>
+        </div>
+        <div>
+          <label for="inet-ek-izinli">Her Zaman İzinli (İstisna) Alan Adları</label>
+          <textarea id="inet-ek-izinli" rows="4" placeholder="eba.gov.tr&#10;docs.python.org"></textarea>
+        </div>
+      </div>
+
+      <div class="pencere-butonlar">
+        <button id="inet-btn-kaydet" type="button" class="ikincil" data-ui-id="M1-S1-B45">💾 Özel Listeleri Kaydet</button>
+        <button id="inet-btn-serbest" type="button" class="ikincil" data-ui-id="M1-S1-B44">🌐 Kısıtı Kaldır (Serbest)</button>
+        <button id="inet-btn-uygula" type="button" class="birincil" data-ui-id="M1-S1-B43">✅ Seçili PC'lere Uygula</button>
+        <button id="inet-btn-kapat" value="kapat" class="ikincil" data-ui-id="M1-S1-B46">Kapat</button>
+      </div>
+    </div>
+
+    <div id="inet-panel-eklenti" hidden>
+      <dl id="inet-eklenti-bilgi" class="paket-bilgi"></dl>
+      <div class="arac-cubugu ust-bosluk">
+        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Öğrenci Tarayıcılarına Kur / Güncelle</button>
+        <button id="inet-eklenti-durum" type="button" class="ikincil" data-ui-id="M1-S1-B48">🔍 Durumu Denetle</button>
+        <button id="inet-eklenti-kaldir" type="button" class="tehlikeli" data-ui-id="M1-S1-B49">🗑️ Eklentiyi Kaldır</button>
+      </div>
+      <div class="kart ust-bosluk">
+        <h3 class="sifir-alt">🦊 Opsiyonel: Mozilla AMO İmzalı Firefox Eklentisi (.xpi)</h3>
+        <p class="ipucu">Varsayılan olarak Pardus <code>firefox-esr</code> üzerinde internetsiz yerel AutoConfig + <code>policies.json</code> ile kurulur. Standart Firefox sürümleri için kendi imzalı <code>.xpi</code> dosyanızı yükleyebilirsiniz.</p>
+        <div class="arac-cubugu">
+          <label class="dugme ikincil kucuk" for="inet-amo-dosya" data-ui-id="M1-S1-B50">📁 İmzalı .xpi Seç ve Yükle</label>
+          <input id="inet-amo-dosya" type="file" accept=".xpi" class="gizli-giris">
+          <button id="inet-amo-sil" type="button" class="tehlikeli kucuk" data-ui-id="M1-S1-B51" hidden>AMO Paketini Kaldır</button>
+        </div>
+      </div>
+      <div class="pencere-butonlar">
+        <button value="kapat" class="ikincil">Kapat</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
 <!-- ================================================= M1-S4 pencereleri -->
 <dialog id="veyon-onizleme" class="genis">
   <form method="dialog">
@@ -2013,6 +2222,152 @@ sudo bash yedekten-kur.sh</pre>
   </form>
 </dialog>
 
+<!-- ================================================= M3-S3 Sınav modalları -->
+<dialog id="sinav-modal">
+  <form id="sinav-formu" method="dialog">
+    <h2 id="sm-baslik-yazi">Yeni Sınav Oluştur</h2>
+    <div class="form-izgara">
+      <label for="sm-sinif">Sınıf</label>
+      <select id="sm-sinif" required></select>
+      <label for="sm-baslik">Sınav başlığı</label>
+      <input id="sm-baslik" type="text" maxlength="140" required placeholder="örn. 9-A Python Döngüler Quiz">
+      <label for="sm-sure">Süre (dakika)</label>
+      <input id="sm-sure" type="number" min="1" max="240" value="15" required>
+      <label for="sm-giris-tipi">Öğrenci giriş yöntemi</label>
+      <select id="sm-giris-tipi">
+        <option value="her_ikisi">Öğrenci Teslim Kodu veya 6 Haneli Sınav PIN'i</option>
+        <option value="kod">Yalnız Kişisel Teslim Kodu</option>
+        <option value="pin">Yalnız Sınav PIN'i + Öğrenci No</option>
+      </select>
+      <label for="sm-pin">Sınav PIN'i (boşsa otomatik)</label>
+      <input id="sm-pin" type="text" maxlength="12" placeholder="Otomatik 6 haneli PIN üretilir">
+      <label for="sm-havuz">Soru havuzu adedi (isteğe bağlı)</label>
+      <input id="sm-havuz" type="number" min="1" max="500" placeholder="Boşsa tüm sorular sorulur">
+      <label for="sm-sonuc-pol">Sonuç görünürlüğü</label>
+      <select id="sm-sonuc-pol">
+        <option value="hemen_puan">Teslimden hemen sonra toplam puanı göster</option>
+        <option value="hemen_detay">Teslimden hemen sonra puan ve soru detayını göster</option>
+        <option value="sonra">Sınav öğretmen tarafından kapatılınca göster</option>
+      </select>
+    </div>
+    <label for="sm-aciklama" class="blok-etiket ust-bosluk">Açıklama / Yönerge</label>
+    <textarea id="sm-aciklama" rows="2" maxlength="1000" placeholder="Öğrencilerin sınav öncesi göreceği kısa açıklama…"></textarea>
+    <div class="ust-bosluk">
+      <label class="onay-kutusu"><input id="sm-soru-karistir" type="checkbox" checked> Soru sırasını öğrenciye göre karıştır</label>
+      <label class="onay-kutusu"><input id="sm-sik-karistir" type="checkbox" checked> Seçenek / eşleştirme sırasını karıştır</label>
+      <label class="onay-kutusu"><input id="sm-odak-takibi" type="checkbox" checked> Pencere/sekme odağı kaybını takip et</label>
+      <label class="onay-kutusu"><input id="sm-internet-kilidi" type="checkbox" checked> Sınıfta başlatırken interneti yalnızca sınav portalına kilitle</label>
+    </div>
+    <p id="sm-hata" class="hata" role="alert" hidden></p>
+    <div class="pencere-butonlar">
+      <button id="sm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B30">Vazgeç</button>
+      <button id="sm-kaydet" type="button" class="birincil" data-ui-id="M3-S3-B31">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="soru-modal" class="genis">
+  <form id="soru-formu" method="dialog">
+    <h2 id="qm-baslik-yazi">Soru Ekle</h2>
+    <div class="form-izgara">
+      <label for="qm-tur">Soru türü</label>
+      <select id="qm-tur">
+        <option value="tek_secim">Çoktan Seçmeli (Tek Doğru)</option>
+        <option value="cok_secim">Çoklu Seçim (Birden Çok Doğru)</option>
+        <option value="dogru_yanlis">Doğru / Yanlış</option>
+        <option value="kisa_cevap">Kısa Cevap (Metin / Sayı)</option>
+        <option value="eslestirme">Eşleştirme</option>
+        <option value="acik_uclu">Açık Uçlu / Kod Yazma (Öğretmen Puanlar)</option>
+      </select>
+      <label for="qm-puan">Puan</label>
+      <input id="qm-puan" type="number" min="0.5" max="1000" step="0.5" value="10" required>
+      <label for="qm-etiket">Konu / Kazanım etiketi</label>
+      <input id="qm-etiket" type="text" maxlength="80" placeholder="örn. Python For Döngüsü">
+    </div>
+    <label for="qm-metin" class="blok-etiket ust-bosluk">Soru metni</label>
+    <textarea id="qm-metin" rows="3" maxlength="4000" required placeholder="Soruyu buraya yazın…"></textarea>
+    <label for="qm-kod" class="blok-etiket ust-bosluk">Kod bloğu (isteğe bağlı, monospace)</label>
+    <textarea id="qm-kod" rows="3" maxlength="4000" class="kod-alani" placeholder="Örn. for i in range(3): print(i)"></textarea>
+
+    <div class="ust-bosluk soru-gorsel-yukle-kutu">
+      <label for="qm-gorsel-dosya" class="ikincil dugme">🖼️ Soru Görseli Yükle (PNG/JPG/SVG)</label>
+      <input id="qm-gorsel-dosya" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" class="gizli-giris">
+      <span id="qm-gorsel-ad" class="ipucu"></span>
+      <button id="qm-gorsel-temizle" type="button" class="ikincil kucuk" data-ui-id="M3-S3-B32" hidden>Görseli Kaldır</button>
+    </div>
+    <img id="qm-gorsel-onizle" class="soru-gorsel-onizle" alt="Soru görseli önizlemesi" hidden>
+
+    <div id="qm-dinamik" class="ust-bosluk"></div>
+    <p id="qm-hata" class="hata" role="alert" hidden></p>
+    <div class="pencere-butonlar">
+      <button id="qm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B37">Vazgeç</button>
+      <button id="qm-kaydet" type="button" class="birincil" data-ui-id="M3-S3-B38">Soruyu Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ice-aktar-modal" class="genis">
+  <form id="ice-aktar-formu" method="dialog">
+    <h2>📥 Toplu Soru İçe Aktar</h2>
+    <div class="form-izgara">
+      <label for="im-bicim">Biçim</label>
+      <select id="im-bicim">
+        <option value="aiken">Aiken (A) / B) … ANSWER: B)</option>
+        <option value="csv">CSV (tur;puan;metin;secenekler;dogru_cevap;etiket)</option>
+        <option value="json">JSON (soru nesneleri dizisi)</option>
+      </select>
+      <label for="im-dosya">Dosyadan yükle (isteğe bağlı)</label>
+      <input id="im-dosya" type="file" accept=".txt,.csv,.json">
+    </div>
+    <pre id="im-ornek" class="ornek-kutu ust-bosluk"></pre>
+    <label for="im-metin" class="blok-etiket ust-bosluk">Soru içeriği</label>
+    <textarea id="im-metin" rows="8" placeholder="Soruları buraya yapıştırın veya dosya seçin…"></textarea>
+    <p id="im-sonuc" class="ipucu" role="status"></p>
+    <div class="pencere-butonlar">
+      <button id="im-kapat" value="kapat" class="ikincil" formnovalidate data-ui-id="M3-S3-B39">Kapat</button>
+      <button id="im-gonder" type="button" class="birincil" data-ui-id="M3-S3-B40">İçe Aktar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sinif-sinav-baslat-modal">
+  <form id="sinif-sinav-baslat-formu" method="dialog">
+    <h2>🚀 Sınavı Sınıfta Başlat</h2>
+    <p id="ssbm-baslik" class="kalin sifir-alt"></p>
+    <p id="ssbm-pin-bilgi" class="ipucu ust-bosluk"></p>
+    <div class="kart ic-bosluk ust-bosluk">
+      <div class="sinav-baslik-satir">
+        <span id="ssbm-hedef-bilgi">Seçili bilgisayar: <strong>0</strong></span>
+        <button id="ssbm-tum-acik-sec" type="button" class="ikincil kucuk" data-ui-id="M3-S3-B45">Tüm Erişilebilir PC'leri Seç</button>
+      </div>
+      <p class="ipucu sifir-alt ust-bosluk">Seçili bilgisayar varsa tarayıcı kilidi ve sınav URL'si doğrudan o bilgisayarlara gönderilir.</p>
+    </div>
+    <div class="ust-bosluk">
+      <label class="onay-kutusu"><input id="ssbm-internet-kilitle" type="checkbox" checked> Tarayıcıyı yalnızca öğrenci portalına kilitle (Beyaz Liste + Sınav Modu)</label>
+      <label class="onay-kutusu"><input id="ssbm-tarayicida-ac" type="checkbox" checked> Öğrenci ekranlarında sınav portalını otomatik aç (Chromium)</label>
+    </div>
+    <div class="pencere-butonlar">
+      <button id="ssbm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B41">Vazgeç</button>
+      <button id="ssbm-baslat" type="button" class="birincil" data-ui-id="M3-S3-B42">Sınavı Aktif Et ve Başlat</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="oturum-puanla-modal" class="genis">
+  <form id="oturum-puanla-formu" method="dialog">
+    <h2 id="opm-baslik">Öğrenci Sınav Kağıdı</h2>
+    <p id="opm-meta" class="ipucu"></p>
+    <div id="opm-cevaplar" class="oturum-cevaplar-liste"></div>
+    <details id="opm-olay-kutu" class="ust-bosluk">
+      <summary>Odak / Ekran Değişimi Kayıtları</summary>
+      <div id="opm-olaylar" class="ust-bosluk"></div>
+    </details>
+    <div class="pencere-butonlar">
+      <button id="opm-kapat" value="kapat" class="ikincil" formnovalidate data-ui-id="M3-S3-B44">Kapat</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Küresel toast bildirim kutusu -->
 <div id="bildirim" class="bildirim" role="status" hidden></div>
 
@@ -2022,11 +2377,14 @@ sudo bash yedekten-kur.sh</pre>
 
 <script src="/statik/referans.js"></script>
 <script src="/statik/ortak.js"></script>
+<script src="/statik/harita.js"></script>
+<script src="/statik/internet.js"></script>
 <script src="/statik/envanter.js"></script>
 <script src="/statik/veyon.js"></script>
 <script src="/statik/islemler.js"></script>
 <script src="/statik/guc.js"></script>
 <script src="/statik/odevler.js"></script>
+<script src="/statik/sinavlar.js"></script>
 <script src="/statik/kayitlar.js"></script>
 <script src="/statik/baslat.js"></script>
 </body>

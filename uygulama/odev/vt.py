@@ -82,6 +82,81 @@ CREATE TABLE IF NOT EXISTS teslim_dosya (
     alindi     INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (teslim_id, sira)
 );
+
+CREATE TABLE IF NOT EXISTS sinav (
+    id                TEXT PRIMARY KEY,
+    sinif_id          TEXT NOT NULL REFERENCES sinif(id),
+    baslik            TEXT NOT NULL,
+    aciklama          TEXT NOT NULL DEFAULT '',
+    sure_dk           INTEGER NOT NULL DEFAULT 15,
+    giris_tipi        TEXT NOT NULL DEFAULT 'her_ikisi',   -- kod / pin / her_ikisi
+    sinav_pin         TEXT,
+    soru_karistir     INTEGER NOT NULL DEFAULT 1,
+    sik_karistir      INTEGER NOT NULL DEFAULT 1,
+    havuz_adedi       INTEGER,                              -- NULL = tüm sorular
+    sonuc_politikasi  TEXT NOT NULL DEFAULT 'hemen_puan',  -- hemen_detay / hemen_puan / sonra
+    odak_takibi       INTEGER NOT NULL DEFAULT 1,
+    internet_kilidi   INTEGER NOT NULL DEFAULT 1,
+    durum             TEXT NOT NULL DEFAULT 'taslak',      -- taslak / aktif / kapali / arsiv
+    baslama_zamani    TEXT,
+    bitis_zamani      TEXT,
+    olusturma         TEXT NOT NULL,
+    guncelleme        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sinav_soru (
+    id                TEXT PRIMARY KEY,
+    sinav_id          TEXT NOT NULL REFERENCES sinav(id),
+    sira              INTEGER NOT NULL,
+    tur               TEXT NOT NULL,                        -- tek_secim / cok_secim / dogru_yanlis / kisa_cevap / eslestirme / acik_uclu
+    metin             TEXT NOT NULL,
+    kod_blogu         TEXT NOT NULL DEFAULT '',
+    gorsel_adi        TEXT,
+    secenekler_json   TEXT NOT NULL DEFAULT '[]',
+    dogru_cevap_json  TEXT NOT NULL DEFAULT 'null',
+    puan              REAL NOT NULL DEFAULT 10,
+    etiket            TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS sinav_soru_idx ON sinav_soru(sinav_id, sira);
+
+CREATE TABLE IF NOT EXISTS sinav_oturum (
+    id                TEXT PRIMARY KEY,
+    sinav_id          TEXT NOT NULL REFERENCES sinav(id),
+    ogrenci_id        TEXT NOT NULL REFERENCES ogrenci(id),
+    durum             TEXT NOT NULL,                        -- devam / teslim / sure_doldu
+    soru_sirasi_json  TEXT NOT NULL,
+    sik_sirasi_json   TEXT NOT NULL DEFAULT '{}',
+    baslangic         TEXT NOT NULL,
+    bitis_siniri      TEXT NOT NULL,
+    teslim_zamani     TEXT,
+    ek_sure_dk        INTEGER NOT NULL DEFAULT 0,
+    toplam_puan       REAL,
+    azami_puan        REAL NOT NULL,
+    odak_kaybi        INTEGER NOT NULL DEFAULT 0,
+    istemci_ip        TEXT,
+    UNIQUE(sinav_id, ogrenci_id)
+);
+CREATE INDEX IF NOT EXISTS sinav_oturum_idx ON sinav_oturum(sinav_id, ogrenci_id);
+
+CREATE TABLE IF NOT EXISTS sinav_cevap (
+    oturum_id         TEXT NOT NULL REFERENCES sinav_oturum(id),
+    soru_id           TEXT NOT NULL REFERENCES sinav_soru(id),
+    cevap_json        TEXT,
+    alinan_puan       REAL,
+    dogru_mu          INTEGER,
+    ogretmen_notu     TEXT NOT NULL DEFAULT '',
+    guncelleme        TEXT NOT NULL,
+    PRIMARY KEY(oturum_id, soru_id)
+);
+
+CREATE TABLE IF NOT EXISTS sinav_olay (
+    id                TEXT PRIMARY KEY,
+    oturum_id         TEXT NOT NULL REFERENCES sinav_oturum(id),
+    tur               TEXT NOT NULL,
+    detay             TEXT NOT NULL DEFAULT '',
+    zaman             TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sinav_olay_idx ON sinav_olay(oturum_id, zaman);
 """
 
 

@@ -22,10 +22,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import (ag, anahtar, ayarlar, debpaket, envanter, gorunum, guc, guc_ayar, guvenlik, hazirlik,
-               isler, kesif, komutlar, paketler, profil, secim, sinif_araclari, sistem_yedek,
-               tekillestirme, temizlik, veritabani, veyon, yedekler, yonetim)
+               internet_filtre, isler, kesif, komutlar, paketler, profil, secim, sinif_araclari,
+               sistem_yedek, tekillestirme, temizlik, veritabani, veyon, yedekler, yonetim)
+from .eklenti import paketle as eklenti_paketle
 from .odev import ortak as odev_ortak
+from .odev import sinavlar
 from .odev import vt as odev_vt
+from .odev.sinav_api import yonlendirici as sinav_yonlendirici
 from .odev.yonetim_api import yonlendirici as odev_yonlendirici
 
 log = logging.getLogger("psy")
@@ -342,6 +345,64 @@ class DuyuruIstek(CihazListesiIstek):
 
 class InternetIstek(CihazListesiIstek):
     kisitla: bool = True
+
+
+class InternetAyarIstek(BaseModel):
+    ek_engelli: list[str] = []
+    ek_izinli: list[str] = []
+    son_kip: str | None = None
+    son_kategoriler: list[str] | None = None
+    gizli_sekme_engelle: bool | None = None
+
+
+class InternetUygulaIstek(CihazListesiIstek):
+    kip: str = "kara_liste"
+    profil_adi: str | None = None
+    kategoriler: list[str] = []
+    ek_engelli: list[str] = []
+    ek_izinli: list[str] = []
+    gizli_sekme_engelle: bool = True
+    sinav_modu: bool = False
+    ayarlari_kaydet: bool = True
+
+
+class EklentiIstek(CihazListesiIstek):
+    eylem: str = "kur"               # 'kur' | 'kaldir' | 'durum'
+
+
+class SinavBaslatIstek(BaseModel):
+    sinav_id: str
+    cihazlar: list[str] = []
+    internet_kilitle: bool = True
+    tarayicida_ac: bool = True
+
+
+class SinavBitirIstek(BaseModel):
+    sinav_id: str
+    cihazlar: list[str] = []
+    interneti_ac: bool = True
+
+
+class SesIstek(CihazListesiIstek):
+    eylem: str = "sessiz"            # 'sessiz' | 'kis' | 'geri'
+    seviye: int = Field(default=20, ge=0, le=100)
+
+
+class HaritaOge(BaseModel):
+    id: str = Field(max_length=32)
+    tur: str = Field(max_length=32)
+    etiket: str = Field(default="", max_length=60)
+    x: float
+    y: float
+
+
+class HaritaKaydetIstek(BaseModel):
+    grup: str = Field(default="Laboratuvar", max_length=80)
+    genislik: int = Field(default=960, ge=480, le=2400)
+    yukseklik: int = Field(default=560, ge=320, le=1800)
+    izgara: int = Field(default=20, ge=5, le=80)
+    ogeler: list[HaritaOge] = []
+    konumlar: dict[str, dict[str, float]] = {}
 
 
 class MasaustuUrlIstek(CihazListesiIstek):
@@ -1308,10 +1369,214 @@ async def sinif_duyuru(istek: DuyuruIstek):
 @uygulama.post("/api/sinif/internet", dependencies=[korumali])
 async def sinif_internet(istek: InternetIstek):
     tip = "sinif_internet_kisitla" if istek.kisitla else "sinif_internet_ac"
+    kurallar = internet_filtre.kural_paketi_derle(
+        kip="beyaz_liste" if istek.kisitla else "acik",
+        profil_adi="Tam Dış İnternet Kısıtı" if istek.kisitla else "Serbest",
+        gizli_sekme_engelle=istek.kisitla,
+    )
     return _is_baslat(
-        tip, {"kisitla": istek.kisitla}, istek.cihazlar,
+        tip, {"kisitla": istek.kisitla, "kip": kurallar["kip"]}, istek.cihazlar,
         lambda is_id, iptal: sinif_araclari.sinif_isi(
-            is_id, istek.cihazlar, "internet", {"kisitla": istek.kisitla}, iptal))
+            is_id, istek.cihazlar, "internet", kurallar, iptal))
+
+
+@uygulama.get("/api/internet/katalog", dependencies=[korumali])
+async def internet_katalog():
+    return internet_filtre.katalog_ozeti()
+
+
+@uygulama.post("/api/internet/ayarlar", dependencies=[korumali])
+async def internet_ayar_kaydet(istek: InternetAyarIstek):
+    return internet_filtre.ayarlar_kaydet(
+        ek_engelli=istek.ek_engelli,
+        ek_izinli=istek.ek_izinli,
+        son_kip=istek.son_kip,
+        son_kategoriler=istek.son_kategoriler,
+        gizli_sekme_engelle=istek.gizli_sekme_engelle,
+    )
+
+
+@uygulama.post("/api/internet/uygula", dependencies=[korumali])
+async def internet_uygula(istek: InternetUygulaIstek):
+    if istek.kip not in ("acik", "kara_liste", "beyaz_liste"):
+        raise HTTPException(422, "Geçersiz internet kısıt kipi (acik, kara_liste veya beyaz_liste)")
+    if istek.ayarlari_kaydet and istek.kip != "acik":
+        internet_filtre.ayarlar_kaydet(
+            ek_engelli=istek.ek_engelli,
+            ek_izinli=istek.ek_izinli,
+            son_kip=istek.kip,
+            son_kategoriler=istek.kategoriler,
+            gizli_sekme_engelle=istek.gizli_sekme_engelle,
+        )
+    kurallar = internet_filtre.kural_paketi_derle(
+        kip=istek.kip,
+        kategoriler=istek.kategoriler,
+        ek_engelli=istek.ek_engelli,
+        ek_izinli=istek.ek_izinli,
+        profil_adi=istek.profil_adi,
+        gizli_sekme_engelle=istek.gizli_sekme_engelle,
+        sinav_modu=istek.sinav_modu,
+    )
+    tip = "sinif_internet_ac" if istek.kip == "acik" else "sinif_internet_kisitla"
+    return _is_baslat(
+        tip,
+        {"kip": kurallar["kip"], "profil": kurallar["profil_adi"], "kategoriler": kurallar["kategoriler"]},
+        istek.cihazlar,
+        lambda is_id, iptal: sinif_araclari.sinif_isi(is_id, istek.cihazlar, "internet", kurallar, iptal),
+    )
+
+
+@uygulama.post("/api/internet/eklenti", dependencies=[korumali])
+async def internet_eklenti_uc(istek: EklentiIstek):
+    eylem = (istek.eylem or "durum").strip().lower()
+    if eylem not in ("kur", "kaldir", "durum"):
+        raise HTTPException(422, "Geçersiz eklenti eylemi (kur, kaldir veya durum)")
+    kimlikler = eklenti_paketle.eklenti_kimlikleri(ayarlar.VERI_DIZINI)
+    tip = f"sinif_eklenti_{eylem}"
+    return _is_baslat(
+        tip,
+        {"eylem": eylem, "surum": kimlikler["surum"]},
+        istek.cihazlar,
+        lambda is_id, iptal: sinif_araclari.sinif_isi(
+            is_id,
+            istek.cihazlar,
+            "eklenti",
+            {"eylem": eylem, "firefox_gecko_id": kimlikler["firefox_gecko_id"]},
+            iptal,
+        ),
+    )
+
+
+@uygulama.post("/api/internet/firefox-amo", dependencies=[korumali])
+async def internet_firefox_amo_yukle(istek: Request):
+    govde = await istek.body()
+    if not govde or len(govde) > 10 * 1024 * 1024:
+        raise HTTPException(422, "Geçersiz .xpi dosya boyutu (en fazla 10 MB)")
+    try:
+        bilgi = eklenti_paketle.amo_xpi_incele(govde)
+    except ValueError as hata:
+        raise HTTPException(422, str(hata))
+    hedef = eklenti_paketle.amo_xpi_yolu(ayarlar.VERI_DIZINI)
+    hedef.write_bytes(govde)
+    return {"tamam": True, **bilgi}
+
+
+@uygulama.delete("/api/internet/firefox-amo", dependencies=[korumali])
+async def internet_firefox_amo_sil():
+    hedef = eklenti_paketle.amo_xpi_yolu(ayarlar.VERI_DIZINI)
+    if hedef.is_file():
+        hedef.unlink()
+    return {"tamam": True, "eklenti": eklenti_paketle.eklenti_kimlikleri(ayarlar.VERI_DIZINI)}
+
+
+@uygulama.post("/api/sinif/ses", dependencies=[korumali])
+async def sinif_ses(istek: SesIstek):
+    eylem = (istek.eylem or "sessiz").strip().lower()
+    if eylem not in ("sessiz", "kis", "geri"):
+        raise HTTPException(422, "Geçersiz ses eylemi (sessiz, kis veya geri olmalı)")
+    tip = f"sinif_ses_{eylem}"
+    return _is_baslat(
+        tip, {"eylem": eylem, "seviye": istek.seviye}, istek.cihazlar,
+        lambda is_id, iptal: sinif_araclari.sinif_isi(
+            is_id, istek.cihazlar, "ses", {"eylem": eylem, "seviye": istek.seviye}, iptal))
+
+
+@uygulama.get("/api/harita", dependencies=[korumali])
+async def harita_oku():
+    return {"duzenler": veritabani.harita_duzeni_oku()}
+
+
+@uygulama.post("/api/harita", dependencies=[korumali])
+async def harita_kaydet(istek: HaritaKaydetIstek):
+    duzenler = veritabani.harita_duzeni_kaydet(
+        grup=istek.grup,
+        genislik=istek.genislik,
+        yukseklik=istek.yukseklik,
+        izgara=istek.izgara,
+        ogeler=[o.model_dump() for o in istek.ogeler],
+        konumlar=istek.konumlar,
+    )
+    return {"tamam": True, "duzenler": duzenler}
+
+
+@uygulama.post("/api/sinif/sinav-baslat", dependencies=[korumali])
+async def sinif_sinav_baslat(istek: SinavBaslatIstek):
+    try:
+        sinav = sinavlar.sinav_detay(istek.sinav_id)
+        sinavlar.sinav_durum_degistir(istek.sinav_id, "ac")
+    except sinavlar.SinavHatasi as hata:
+        raise HTTPException(hata.kod, hata.mesaj)
+
+    adres_adi = (odev_vt.ayar_oku("adres_adi") or odev_ortak.VARSAYILAN_AD).strip().lower()
+    port = "" if odev_ortak.PORTAL_PORTU == 80 else f":{odev_ortak.PORTAL_PORTU}"
+    portal_url = f"http://{adres_adi}{port}/#sinav"
+    ag_bilgi = ag.varsayilan_ag() or {}
+    ogretmen_ip = (ag_bilgi.get("adres") or "").strip()
+    if ogretmen_ip.startswith("127."):
+        ogretmen_ip = ""
+
+    is_id = None
+    if istek.cihazlar and (istek.internet_kilitle or istek.tarayicida_ac):
+        kurallar = internet_filtre.kural_paketi_derle(
+            kip="beyaz_liste",
+            profil_adi=f"Sınav Kilidi — {sinav['baslik']}",
+            gizli_sekme_engelle=True,
+            sinav_modu=True,
+        )
+        url_param = {
+            "baslik": f"Sınav — {sinav['baslik']}",
+            "url": portal_url,
+            "otomatik_ac": True,
+            "klasor": "Sinavlar",
+        }
+        if ogretmen_ip and adres_adi:
+            url_param["hosts_ip"] = ogretmen_ip
+            url_param["hosts_ad"] = adres_adi
+
+        async def _yurut(yid, iptal):
+            if istek.internet_kilitle:
+                await sinif_araclari.sinif_isi(yid, istek.cihazlar, "internet", kurallar, iptal)
+            if istek.tarayicida_ac and not iptal.is_set():
+                await sinif_araclari.sinif_isi(yid, istek.cihazlar, "masaustu_url", url_param, iptal)
+
+        yanit = _is_baslat(
+            "sinif_sinav_baslat",
+            {"sinav_id": istek.sinav_id, "internet_kilitle": istek.internet_kilitle, "tarayicida_ac": istek.tarayicida_ac},
+            istek.cihazlar,
+            _yurut,
+        )
+        is_id = yanit["is_id"]
+
+    return {
+        "tamam": True,
+        "sinav_id": istek.sinav_id,
+        "durum": "aktif",
+        "is_id": is_id,
+        "portal_url": portal_url,
+    }
+
+
+@uygulama.post("/api/sinif/sinav-bitir", dependencies=[korumali])
+async def sinif_sinav_bitir(istek: SinavBitirIstek):
+    try:
+        kapatilan = sinavlar.herkesi_bitir(istek.sinav_id)
+    except sinavlar.SinavHatasi as hata:
+        raise HTTPException(hata.kod, hata.mesaj)
+
+    is_id = None
+    if istek.interneti_ac and istek.cihazlar:
+        kurallar = internet_filtre.kural_paketi_derle(
+            kip="acik", profil_adi="Serbest", gizli_sekme_engelle=False, sinav_modu=False
+        )
+        yanit = _is_baslat(
+            "sinif_internet_ac",
+            {"sinav_id": istek.sinav_id, "kip": "acik"},
+            istek.cihazlar,
+            lambda yid, iptal: sinif_araclari.sinif_isi(yid, istek.cihazlar, "internet", kurallar, iptal),
+        )
+        is_id = yanit["is_id"]
+
+    return {"tamam": True, "sinav_id": istek.sinav_id, "durum": "kapali", "kapatilan": kapatilan, "is_id": is_id}
 
 
 @uygulama.post("/api/sinif/masaustu-url", dependencies=[korumali])
@@ -1670,9 +1935,10 @@ async def ogretmen_sil_uc(ogretmen_id: str):
     return {"tamam": True}
 
 
-# ---- ödev teslim (öğretmen tarafı; öğrenci portalı ayrı süreçtir) ----
+# ---- ödev teslim ve sınav (öğretmen tarafı; öğrenci portalı ayrı süreçtir) ----
 
 uygulama.include_router(odev_yonlendirici, dependencies=[korumali])
+uygulama.include_router(sinav_yonlendirici, dependencies=[korumali])
 
 
 # ---- arayüz ----

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arayüz Önizlemesi — Lab Kaptanı (DEMO)</title>
-<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.6.0 arayüzünün örnek verili, tek dosyalık etkileşimli önizlemesi.">
+<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.9.0 arayüzünün örnek verili, tek dosyalık etkileşimli önizlemesi.">
 <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E %3Crect x='2' y='2' width='60' height='60' rx='15' fill='%231B5FC1'/%3E %3Crect x='2' y='32' width='60' height='30' rx='15' fill='%23164E9F'/%3E %3Crect x='2' y='32' width='60' height='14' fill='%23164E9F'/%3E %3Crect x='11' y='13' width='42' height='29' rx='4.5' fill='%23FFFFFF'/%3E %3Crect x='14.5' y='16.5' width='35' height='22' rx='2.5' fill='%230F3566'/%3E %3Cpath d='M27 42h10l2.2 6.5H24.8z' fill='%23FFFFFF'/%3E %3Crect x='20' y='47.5' width='24' height='3.6' rx='1.8' fill='%23FFFFFF'/%3E %3Cg transform='translate(32 27.5)' fill='none' stroke='%23F6C445' stroke-width='2' stroke-linecap='round'%3E %3Ccircle r='5.6'/%3E %3Cpath d='M0-9.2v3.6M0 5.6v3.6M-9.2 0h3.6M5.6 0h3.6M-6.5-6.5l2.5 2.5M4 4l2.5 2.5M-6.5 6.5l2.5-2.5M4-4l2.5-2.5'/%3E %3Ccircle r='1.7' fill='%23F6C445' stroke='none'/%3E %3C/g%3E %3C/svg%3E">
 <style>
@@ -550,7 +550,13 @@ pre.komut { font: var(--t-code-sm); background: var(--c-surface-alt); border-rad
 /* ---------------------------------------------------------------- yazdırma (kod kartları) */
 #yazdir-alani { display: none; }
 @media print {
-  body > *:not(#yazdir-alani) { display: none !important; }
+  body:not(.sinav-rapor-yazdiriliyor) > *:not(#yazdir-alani) { display: none !important; }
+  body.sinav-rapor-yazdiriliyor .yan-menu,
+  body.sinav-rapor-yazdiriliyor .yazdirma-gizle,
+  body.sinav-rapor-yazdiriliyor .demo-serit { display: none !important; }
+  body.sinav-rapor-yazdiriliyor #kabuk { display: block !important; }
+  body.sinav-rapor-yazdiriliyor #icerik { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  body.sinav-rapor-yazdiriliyor .kart { break-inside: avoid; box-shadow: none !important; }
   #yazdir-alani { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
   .kod-karti { border: 1px dashed #555; padding: 6mm; break-inside: avoid; font-family: sans-serif; }
   .kart-kod { font: 700 22pt/1.4 monospace; letter-spacing: .1em; margin: 3mm 0; }
@@ -2350,6 +2356,229 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
   margin-top: 14px;
 }
 
+/* ================================================================ Ses Kontrolü ve Sınıf Haritası (Faz 1) */
+.ses-dugme-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+}
+.ses-kis-kutu {
+  background: var(--c-surface-alt);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: var(--s-md);
+}
+.ses-kis-kutu input[type="range"] {
+  flex: 1;
+  min-width: 160px;
+}
+.harita-kap {
+  padding: var(--s-sm);
+}
+.harita-arac-cubugu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 10px;
+}
+.sinif-harita-sarici {
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: #F8FAFC;
+}
+.sinif-harita-tuval {
+  position: relative;
+  min-width: 640px;
+  background-color: #F8FAFC;
+  user-select: none;
+  touch-action: none;
+}
+.sinif-harita-tuval.duzenleme-kipi {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.harita-oge {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  color: #1E293B;
+  font: var(--t-label-md);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  z-index: 2;
+}
+.harita-oge.tur-tahta {
+  background: #0F172A;
+  color: #F8FAFC;
+  border-color: #334155;
+  min-width: 160px;
+  justify-content: center;
+}
+.harita-oge.tur-ogretmen_masasi {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+  color: #1E3A8A;
+}
+.harita-oge.tur-kapi {
+  background: #FEF3C7;
+  border-color: #FCD34D;
+  color: #78350F;
+}
+.sinif-harita-tuval.duzenleme-kipi .harita-oge,
+.sinif-harita-tuval.duzenleme-kipi .harita-pc {
+  cursor: grab;
+}
+.harita-oge.surukleniyor,
+.harita-pc.surukleniyor {
+  cursor: grabbing !important;
+  z-index: 20;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+}
+.harita-oge-sil {
+  min-height: 20px;
+  min-width: 20px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.2);
+  color: inherit;
+  font-size: 13px;
+  line-height: 1;
+}
+.harita-pc {
+  position: absolute;
+  width: 92px;
+  padding: 6px 4px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  text-align: center;
+  z-index: 3;
+}
+.harita-pc:hover { border-color: var(--c-secondary); }
+.harita-pc.secili { border-color: var(--c-primary); box-shadow: inset 0 0 0 2px var(--c-primary); background: #EFF6FF; }
+.harita-pc.korunan { background: var(--c-ref-bg); cursor: default; }
+.harita-pc .pc-ekran { width: 48px; height: 39px; margin-bottom: 0; }
+.harita-pc-ad { font: var(--t-label-sm); line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.harita-pc-alt { font-size: 10px; color: var(--c-secondary); line-height: 1.1; }
+.harita-pc-rozetler { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.harita-pc-bilgi {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-height: 18px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--c-secondary);
+  font-size: 11px;
+}
+.harita-secim-kutu {
+  position: absolute;
+  border: 1.5px dashed var(--c-primary);
+  background: rgba(27, 95, 193, 0.12);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* ================================================================ İnternet Kısıtı & Eklenti Penceresi (Faz 2) */
+.inet-profil-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.inet-kategori-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+}
+.inet-kategori-kart {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+.inet-kategori-kart:hover {
+  border-color: var(--c-primary);
+  background: #F8FAFC;
+}
+.inet-kategori-kart input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.inet-kat-metin {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.inet-kat-metin strong {
+  font: var(--t-label-md);
+}
+
+
+/* ---------------------------------------------------------------- M3-S3 Ders Sonu Sınavı */
+.sinav-baslik-satir {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.yan-bosluk { margin-left: 8px; }
+.ic-bosluk { padding: 12px 14px; }
+.kalin { font-weight: 700; }
+.blok-etiket { display: block; margin-bottom: 4px; font-weight: 600; }
+
+.soru-bankasi-liste { display: flex; flex-direction: column; gap: 12px; }
+.soru-onizleme-kart { padding: 14px 16px; }
+.soru-onizleme-metin { margin: 8px 0; white-space: pre-wrap; line-height: 1.5; }
+.kod-onizleme, .ornek-kutu {
+  background: #0F172A;
+  color: #F8FAFC;
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  margin: 8px 0;
+}
+.ornek-kutu { background: #F1F5F9; color: #1E293B; border: 1px solid #CBD5E1; }
+.kod-alani { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; }
+.soru-gorsel-kucuk { max-width: 260px; max-height: 160px; border-radius: 6px; border: 1px solid #CBD5E1; margin: 6px 0; display: block; }
+.soru-gorsel-onizle { max-width: 100%; max-height: 220px; border-radius: 6px; border: 1px solid #CBD5E1; margin-top: 8px; display: block; }
+.soru-gorsel-yukle-kutu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.qm-liste { display: flex; flex-direction: column; gap: 8px; }
+.qm-satir { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.qm-cift-satir { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; }
+.puanla-satir { display: grid; grid-template-columns: auto 90px 1fr auto; gap: 8px; align-items: center; margin-top: 8px; }
+.kucuk-sayi { width: 90px; }
+.oturum-cevaplar-liste { max-height: 55vh; overflow-y: auto; padding-right: 4px; }
+dialog.genis { width: min(760px, 94vw); }
+
 /* ---- yalnız önizleme ---- */
 .demo-serit {
   position: sticky; top: 0; z-index: 60;
@@ -2517,7 +2746,14 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
             <span class="eylem-ikon" aria-hidden="true">🌐</span>
             <span class="eylem-metin">
               <strong id="m1s1-internet-baslik" class="eylem-baslik">İnterneti Kısıtla</strong>
-              <small class="eylem-alt">Dış ağı kapatır; yalnız yerel ağ ve ödev açık kalır</small>
+              <small class="eylem-alt">Tarayıcı eklentisi &amp; kategori kısıtlarını yönetir</small>
+            </span>
+          </button>
+          <button id="m1s1-ses" type="button" class="sezgisel-eylem-kart" data-ui-id="M1-S1-B25">
+            <span class="eylem-ikon" aria-hidden="true">🔇</span>
+            <span class="eylem-metin">
+              <strong class="eylem-baslik">Ses Kontrolü</strong>
+              <small class="eylem-alt">Öğrenci PC seslerini sessize al, kıs veya eski haline getir</small>
             </span>
           </button>
           <button id="m1s1-hizli-dosya" type="button" class="sezgisel-eylem-kart">
@@ -2561,6 +2797,7 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
           <div class="gorunum-secimi" role="group" aria-label="Görünüm">
             <button id="m1s1-kip-kutucuk" type="button" class="kucuk" data-ui-id="M1-S1-B18" aria-pressed="true">🖥️ Ekran Kutucukları</button>
             <button id="m1s1-kip-tablo" type="button" class="kucuk" data-ui-id="M1-S1-B19" aria-pressed="false">📋 Liste</button>
+            <button id="m1s1-kip-harita" type="button" class="kucuk" data-ui-id="M1-S1-B26" aria-pressed="false">🗺️ Sınıf Haritası</button>
           </div>
         </div>
         <div id="m1s1-gosterge" class="durum-gostergesi" aria-label="Durum renkleri (tıklayınca süzer)"></div>
@@ -2576,9 +2813,15 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
           </select>
           <label class="satir-ici" for="m1s1-veyon-filtre">Veyon</label>
           <select id="m1s1-veyon-filtre" data-ui-id="M1-S1-B17"></select>
+          <label class="satir-ici" for="m1s1-siralama">Sıralama</label>
+          <select id="m1s1-siralama" data-ui-id="M1-S1-B27">
+            <option value="ad">Ad / IP Sırası</option>
+            <option value="harita">Sınıf Haritasına Göre</option>
+          </select>
           <button id="m1s1-filtre-temizle" type="button" class="ikincil kucuk" data-ui-id="M1-S1-B6">Filtreleri temizle</button>
         </div>
         <div id="m1s1-tablo" class="tablo-kap"></div>
+        <div id="m1s1-harita" class="tablo-kap harita-kap" hidden></div>
       </section>
 
       <!-- ================================================= M1-S2 Bilgisayarları Hazırla -->
@@ -3773,6 +4016,97 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
         </div>
       </section>
 
+      <!-- ================================================= M3-S3 Ders Sonu Sınavı -->
+      <section id="sayfa-M3-S3" class="sayfa" data-ui-id="M3-S3" hidden>
+        <header class="sayfa-baslik">
+          <h1>📝 Ders Sonu Sınavı</h1>
+          <p class="sayfa-aciklama">Kısa ders sonu sınavları oluşturun, soruları yönetin, öğrencilerin tarayıcısını sınava kilitleyin ve sonuçları canlı takip edip analiz edin.</p>
+        </header>
+
+        <!-- PANEL 1: Sınav Listesi -->
+        <div id="m3s3-liste-panel">
+          <div class="secim-yeri" data-islem="sinif"></div>
+          <div class="arac-cubugu">
+            <button id="m3s3-yeni-sinav" type="button" class="birincil" data-ui-id="M3-S3-B1">+ Yeni Sınav</button>
+            <button id="m3s3-yenile" type="button" class="ikincil" data-ui-id="M3-S3-B2">↻ Yenile</button>
+            <label for="m3s3-sinif-filtre" class="satir-ici"><strong>Sınıf:</strong></label>
+            <select id="m3s3-sinif-filtre" data-ui-id="M3-S3-B3">
+              <option value="">Tüm sınıflar</option>
+            </select>
+          </div>
+          <div id="m3s3-sinav-tablo" class="tablo-kap"></div>
+        </div>
+
+        <!-- PANEL 2: Soru Bankası / Düzenleme -->
+        <div id="m3s3-duzenle-panel" hidden>
+          <div class="arac-cubugu">
+            <button id="m3s3-duzenle-geri" type="button" class="ikincil" data-ui-id="M3-S3-B4">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <button id="m3s3-yeni-soru" type="button" class="birincil" data-ui-id="M3-S3-B5">+ Soru ekle</button>
+            <button id="m3s3-ice-aktar" type="button" class="ikincil" data-ui-id="M3-S3-B6">📥 Toplu içe aktar (Aiken/CSV/JSON)</button>
+            <button id="m3s3-duzenle-baslat" type="button" class="birincil" data-ui-id="M3-S3-B7">🚀 Sınıfta Başlat</button>
+          </div>
+          <div class="kart alt-bosluk">
+            <div class="sinav-baslik-satir">
+              <div>
+                <h2 id="m3s3-duzenle-baslik" class="sifir-alt"></h2>
+                <p id="m3s3-duzenle-ozet" class="ipucu sifir-alt"></p>
+              </div>
+              <span id="m3s3-duzenle-pin" class="rozet mavi" hidden></span>
+            </div>
+          </div>
+          <div id="m3s3-soru-listesi" class="soru-bankasi-liste"></div>
+        </div>
+
+        <!-- PANEL 3: Canlı Sınav Takibi -->
+        <div id="m3s3-takip-panel" hidden>
+          <div class="arac-cubugu">
+            <button id="m3s3-takip-geri" type="button" class="ikincil" data-ui-id="M3-S3-B8">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <button id="m3s3-takip-baslat" type="button" class="birincil" data-ui-id="M3-S3-B21">🚀 Sınıfta Başlat / Ekranlara Aç</button>
+            <button id="m3s3-ek-sure-tum" type="button" class="ikincil" data-ui-id="M3-S3-B22">⏱️ Tümüne +5 dk ekle</button>
+            <button id="m3s3-takip-analiz" type="button" class="ikincil" data-ui-id="M3-S3-B24">📈 Analiz &amp; Notlar</button>
+            <button id="m3s3-herkesi-bitir" type="button" class="tehlikeli" data-ui-id="M3-S3-B23">⏹ Sınavı Bitir</button>
+          </div>
+          <div class="kart alt-bosluk">
+            <div class="sinav-baslik-satir">
+              <div>
+                <h2 id="m3s3-takip-baslik" class="sifir-alt"></h2>
+                <p id="m3s3-takip-bilgi" class="ipucu sifir-alt"></p>
+              </div>
+              <span id="m3s3-takip-pin" class="rozet mavi" hidden></span>
+            </div>
+            <div id="m3s3-takip-ozet" class="ozet-kartlar ust-bosluk"></div>
+          </div>
+          <div id="m3s3-takip-tablo" class="tablo-kap"></div>
+        </div>
+
+        <!-- PANEL 4: Sınav Analizi ve Rapor -->
+        <div id="m3s3-analiz-panel" hidden>
+          <div class="arac-cubugu yazdirma-gizle">
+            <button id="m3s3-analiz-geri" type="button" class="ikincil" data-ui-id="M3-S3-B9">← Sınav listesi</button>
+            <span class="ayrac"></span>
+            <a id="m3s3-csv-indir" class="dugme ikincil" href="#" download data-ui-id="M3-S3-B28">📥 Not Çizelgesi CSV İndir</a>
+            <button id="m3s3-yazdir" type="button" class="birincil" data-ui-id="M3-S3-B29">🖨️ Raporu Yazdır / PDF</button>
+          </div>
+          <div id="m3s3-analiz-rapor" class="sinav-analiz-rapor">
+            <div class="kart alt-bosluk">
+              <h2 id="m3s3-analiz-baslik" class="sifir-alt"></h2>
+              <p id="m3s3-analiz-bilgi" class="ipucu sifir-alt"></p>
+              <div id="m3s3-analiz-ozet" class="ozet-kartlar ust-bosluk"></div>
+            </div>
+            <div class="kart alt-bosluk">
+              <h3>Soru Güçlüğü ve Doğru Oranları</h3>
+              <div id="m3s3-analiz-sorular" class="tablo-kap"></div>
+            </div>
+            <div class="kart">
+              <h3>Öğrenci Not Çizelgesi</h3>
+              <div id="m3s3-analiz-ogrenciler" class="tablo-kap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ================================================= M4-S1 İşlem Geçmişi -->
       <section id="sayfa-M4-S1" class="sayfa" data-ui-id="M4-S1" hidden>
         <header class="sayfa-baslik">
@@ -4166,6 +4500,110 @@ sudo bash yedekten-kur.sh</pre>
   </form>
 </dialog>
 
+<dialog id="ses-penceresi">
+  <form method="dialog">
+    <h2>🔇 Öğrenci PC Ses Kontrolü</h2>
+    <p class="ipucu">Seçili öğrenci bilgisayarlarının ses düzeyini değiştirin. Önceki ses düzeyi kaydedildiği için dilediğinizde tek tıkla <strong>Eski Haline Getir</strong>ebilirsiniz.</p>
+    <div class="ses-dugme-izgara">
+      <button id="ses-btn-sessiz" type="button" class="tehlikeli" data-ui-id="M1-S1-B37">🔇 Tamamen Sessize Al (%0)</button>
+      <button id="ses-btn-geri" type="button" class="birincil" data-ui-id="M1-S1-B39">🔊 Eski Haline Getir</button>
+    </div>
+    <div class="ses-kis-kutu ust-bosluk">
+      <label for="ses-seviye-giris">Ses Düzeyini Kıs: <strong id="ses-seviye-etiket">%20</strong></label>
+      <div class="arac-cubugu">
+        <input id="ses-seviye-giris" type="range" min="0" max="100" step="5" value="20">
+        <button id="ses-btn-kis" type="button" class="ikincil" data-ui-id="M1-S1-B38">🔉 Bu Düzeye Kıs</button>
+      </div>
+    </div>
+    <div class="pencere-butonlar">
+      <button value="kapat" class="ikincil" data-ui-id="M1-S1-B40">Kapat</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="internet-penceresi" class="genis">
+  <form method="dialog">
+    <h2>🌐 İnternet Kısıtı &amp; Tarayıcı Eklentisi Yönetimi</h2>
+    <p class="ipucu">Kısıtlamalar sıfır güvenlik duvarı (iptables) kuralıyla doğrudan <strong>Chromium ve Firefox tarayıcı eklentisi</strong> ile yönetilen politikalar üzerinden uygulanır.</p>
+
+    <div class="alt-sekmeler" role="tablist">
+      <button id="inet-sekme-kisit" type="button" class="alt-sekme aktif" role="tab" aria-selected="true" data-ui-id="M1-S1-B41">
+        🛡️ Kısıt &amp; Kategoriler
+      </button>
+      <button id="inet-sekme-eklenti" type="button" class="alt-sekme" role="tab" aria-selected="false" data-ui-id="M1-S1-B42">
+        🧩 Tarayıcı Eklentisi Dağıtımı
+      </button>
+    </div>
+
+    <div id="inet-panel-kisit">
+      <div class="inet-profil-satir">
+        <strong class="satir-ici">Hazır Profiller:</strong>
+        <div id="inet-profiller" class="dugme-grubu"></div>
+      </div>
+
+      <div class="arac-cubugu ust-bosluk">
+        <label for="inet-kip" class="satir-ici">Kısıt Kipi</label>
+        <select id="inet-kip">
+          <option value="kara_liste">Kara Liste (Seçili kategoriler ve siteler kapalı)</option>
+          <option value="beyaz_liste">Beyaz Liste / Sınav Kilidi (Yalnız izinli siteler &amp; yerel ağ açık)</option>
+          <option value="acik">Serbest (Tüm kısıtları kaldır)</option>
+        </select>
+        <label class="onay-kutusu satir-ici">
+          <input id="inet-gizli-engelle" type="checkbox" checked> Gizli Sekme ve DoH baypasını kapat
+        </label>
+      </div>
+
+      <p id="inet-beyaz-not" class="uyari-kutusu" hidden>
+        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalı (<code>ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
+      </p>
+
+      <div id="inet-kategoriler-bolum" class="ust-bosluk">
+        <strong>Engellenecek Kategoriler</strong>
+        <div id="inet-kategoriler" class="inet-kategori-izgara ust-bosluk"></div>
+      </div>
+
+      <div class="iki-sutun ust-bosluk">
+        <div>
+          <label for="inet-ek-engelli">Özel Engellenecek Alan Adları (her satıra bir site)</label>
+          <textarea id="inet-ek-engelli" rows="4" placeholder="ornek-oyun.com&#10;kopya-sitesi.net"></textarea>
+        </div>
+        <div>
+          <label for="inet-ek-izinli">Her Zaman İzinli (İstisna) Alan Adları</label>
+          <textarea id="inet-ek-izinli" rows="4" placeholder="eba.gov.tr&#10;docs.python.org"></textarea>
+        </div>
+      </div>
+
+      <div class="pencere-butonlar">
+        <button id="inet-btn-kaydet" type="button" class="ikincil" data-ui-id="M1-S1-B45">💾 Özel Listeleri Kaydet</button>
+        <button id="inet-btn-serbest" type="button" class="ikincil" data-ui-id="M1-S1-B44">🌐 Kısıtı Kaldır (Serbest)</button>
+        <button id="inet-btn-uygula" type="button" class="birincil" data-ui-id="M1-S1-B43">✅ Seçili PC'lere Uygula</button>
+        <button id="inet-btn-kapat" value="kapat" class="ikincil" data-ui-id="M1-S1-B46">Kapat</button>
+      </div>
+    </div>
+
+    <div id="inet-panel-eklenti" hidden>
+      <dl id="inet-eklenti-bilgi" class="paket-bilgi"></dl>
+      <div class="arac-cubugu ust-bosluk">
+        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Öğrenci Tarayıcılarına Kur / Güncelle</button>
+        <button id="inet-eklenti-durum" type="button" class="ikincil" data-ui-id="M1-S1-B48">🔍 Durumu Denetle</button>
+        <button id="inet-eklenti-kaldir" type="button" class="tehlikeli" data-ui-id="M1-S1-B49">🗑️ Eklentiyi Kaldır</button>
+      </div>
+      <div class="kart ust-bosluk">
+        <h3 class="sifir-alt">🦊 Opsiyonel: Mozilla AMO İmzalı Firefox Eklentisi (.xpi)</h3>
+        <p class="ipucu">Varsayılan olarak Pardus <code>firefox-esr</code> üzerinde internetsiz yerel AutoConfig + <code>policies.json</code> ile kurulur. Standart Firefox sürümleri için kendi imzalı <code>.xpi</code> dosyanızı yükleyebilirsiniz.</p>
+        <div class="arac-cubugu">
+          <label class="dugme ikincil kucuk" for="inet-amo-dosya" data-ui-id="M1-S1-B50">📁 İmzalı .xpi Seç ve Yükle</label>
+          <input id="inet-amo-dosya" type="file" accept=".xpi" class="gizli-giris">
+          <button id="inet-amo-sil" type="button" class="tehlikeli kucuk" data-ui-id="M1-S1-B51" hidden>AMO Paketini Kaldır</button>
+        </div>
+      </div>
+      <div class="pencere-butonlar">
+        <button value="kapat" class="ikincil">Kapat</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
 <!-- ================================================= M1-S4 pencereleri -->
 <dialog id="veyon-onizleme" class="genis">
   <form method="dialog">
@@ -4371,6 +4809,152 @@ sudo bash yedekten-kur.sh</pre>
   </form>
 </dialog>
 
+<!-- ================================================= M3-S3 Sınav modalları -->
+<dialog id="sinav-modal">
+  <form id="sinav-formu" method="dialog">
+    <h2 id="sm-baslik-yazi">Yeni Sınav Oluştur</h2>
+    <div class="form-izgara">
+      <label for="sm-sinif">Sınıf</label>
+      <select id="sm-sinif" required></select>
+      <label for="sm-baslik">Sınav başlığı</label>
+      <input id="sm-baslik" type="text" maxlength="140" required placeholder="örn. 9-A Python Döngüler Quiz">
+      <label for="sm-sure">Süre (dakika)</label>
+      <input id="sm-sure" type="number" min="1" max="240" value="15" required>
+      <label for="sm-giris-tipi">Öğrenci giriş yöntemi</label>
+      <select id="sm-giris-tipi">
+        <option value="her_ikisi">Öğrenci Teslim Kodu veya 6 Haneli Sınav PIN'i</option>
+        <option value="kod">Yalnız Kişisel Teslim Kodu</option>
+        <option value="pin">Yalnız Sınav PIN'i + Öğrenci No</option>
+      </select>
+      <label for="sm-pin">Sınav PIN'i (boşsa otomatik)</label>
+      <input id="sm-pin" type="text" maxlength="12" placeholder="Otomatik 6 haneli PIN üretilir">
+      <label for="sm-havuz">Soru havuzu adedi (isteğe bağlı)</label>
+      <input id="sm-havuz" type="number" min="1" max="500" placeholder="Boşsa tüm sorular sorulur">
+      <label for="sm-sonuc-pol">Sonuç görünürlüğü</label>
+      <select id="sm-sonuc-pol">
+        <option value="hemen_puan">Teslimden hemen sonra toplam puanı göster</option>
+        <option value="hemen_detay">Teslimden hemen sonra puan ve soru detayını göster</option>
+        <option value="sonra">Sınav öğretmen tarafından kapatılınca göster</option>
+      </select>
+    </div>
+    <label for="sm-aciklama" class="blok-etiket ust-bosluk">Açıklama / Yönerge</label>
+    <textarea id="sm-aciklama" rows="2" maxlength="1000" placeholder="Öğrencilerin sınav öncesi göreceği kısa açıklama…"></textarea>
+    <div class="ust-bosluk">
+      <label class="onay-kutusu"><input id="sm-soru-karistir" type="checkbox" checked> Soru sırasını öğrenciye göre karıştır</label>
+      <label class="onay-kutusu"><input id="sm-sik-karistir" type="checkbox" checked> Seçenek / eşleştirme sırasını karıştır</label>
+      <label class="onay-kutusu"><input id="sm-odak-takibi" type="checkbox" checked> Pencere/sekme odağı kaybını takip et</label>
+      <label class="onay-kutusu"><input id="sm-internet-kilidi" type="checkbox" checked> Sınıfta başlatırken interneti yalnızca sınav portalına kilitle</label>
+    </div>
+    <p id="sm-hata" class="hata" role="alert" hidden></p>
+    <div class="pencere-butonlar">
+      <button id="sm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B30">Vazgeç</button>
+      <button id="sm-kaydet" type="button" class="birincil" data-ui-id="M3-S3-B31">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="soru-modal" class="genis">
+  <form id="soru-formu" method="dialog">
+    <h2 id="qm-baslik-yazi">Soru Ekle</h2>
+    <div class="form-izgara">
+      <label for="qm-tur">Soru türü</label>
+      <select id="qm-tur">
+        <option value="tek_secim">Çoktan Seçmeli (Tek Doğru)</option>
+        <option value="cok_secim">Çoklu Seçim (Birden Çok Doğru)</option>
+        <option value="dogru_yanlis">Doğru / Yanlış</option>
+        <option value="kisa_cevap">Kısa Cevap (Metin / Sayı)</option>
+        <option value="eslestirme">Eşleştirme</option>
+        <option value="acik_uclu">Açık Uçlu / Kod Yazma (Öğretmen Puanlar)</option>
+      </select>
+      <label for="qm-puan">Puan</label>
+      <input id="qm-puan" type="number" min="0.5" max="1000" step="0.5" value="10" required>
+      <label for="qm-etiket">Konu / Kazanım etiketi</label>
+      <input id="qm-etiket" type="text" maxlength="80" placeholder="örn. Python For Döngüsü">
+    </div>
+    <label for="qm-metin" class="blok-etiket ust-bosluk">Soru metni</label>
+    <textarea id="qm-metin" rows="3" maxlength="4000" required placeholder="Soruyu buraya yazın…"></textarea>
+    <label for="qm-kod" class="blok-etiket ust-bosluk">Kod bloğu (isteğe bağlı, monospace)</label>
+    <textarea id="qm-kod" rows="3" maxlength="4000" class="kod-alani" placeholder="Örn. for i in range(3): print(i)"></textarea>
+
+    <div class="ust-bosluk soru-gorsel-yukle-kutu">
+      <label for="qm-gorsel-dosya" class="ikincil dugme">🖼️ Soru Görseli Yükle (PNG/JPG/SVG)</label>
+      <input id="qm-gorsel-dosya" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" class="gizli-giris">
+      <span id="qm-gorsel-ad" class="ipucu"></span>
+      <button id="qm-gorsel-temizle" type="button" class="ikincil kucuk" data-ui-id="M3-S3-B32" hidden>Görseli Kaldır</button>
+    </div>
+    <img id="qm-gorsel-onizle" class="soru-gorsel-onizle" alt="Soru görseli önizlemesi" hidden>
+
+    <div id="qm-dinamik" class="ust-bosluk"></div>
+    <p id="qm-hata" class="hata" role="alert" hidden></p>
+    <div class="pencere-butonlar">
+      <button id="qm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B37">Vazgeç</button>
+      <button id="qm-kaydet" type="button" class="birincil" data-ui-id="M3-S3-B38">Soruyu Kaydet</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ice-aktar-modal" class="genis">
+  <form id="ice-aktar-formu" method="dialog">
+    <h2>📥 Toplu Soru İçe Aktar</h2>
+    <div class="form-izgara">
+      <label for="im-bicim">Biçim</label>
+      <select id="im-bicim">
+        <option value="aiken">Aiken (A) / B) … ANSWER: B)</option>
+        <option value="csv">CSV (tur;puan;metin;secenekler;dogru_cevap;etiket)</option>
+        <option value="json">JSON (soru nesneleri dizisi)</option>
+      </select>
+      <label for="im-dosya">Dosyadan yükle (isteğe bağlı)</label>
+      <input id="im-dosya" type="file" accept=".txt,.csv,.json">
+    </div>
+    <pre id="im-ornek" class="ornek-kutu ust-bosluk"></pre>
+    <label for="im-metin" class="blok-etiket ust-bosluk">Soru içeriği</label>
+    <textarea id="im-metin" rows="8" placeholder="Soruları buraya yapıştırın veya dosya seçin…"></textarea>
+    <p id="im-sonuc" class="ipucu" role="status"></p>
+    <div class="pencere-butonlar">
+      <button id="im-kapat" value="kapat" class="ikincil" formnovalidate data-ui-id="M3-S3-B39">Kapat</button>
+      <button id="im-gonder" type="button" class="birincil" data-ui-id="M3-S3-B40">İçe Aktar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="sinif-sinav-baslat-modal">
+  <form id="sinif-sinav-baslat-formu" method="dialog">
+    <h2>🚀 Sınavı Sınıfta Başlat</h2>
+    <p id="ssbm-baslik" class="kalin sifir-alt"></p>
+    <p id="ssbm-pin-bilgi" class="ipucu ust-bosluk"></p>
+    <div class="kart ic-bosluk ust-bosluk">
+      <div class="sinav-baslik-satir">
+        <span id="ssbm-hedef-bilgi">Seçili bilgisayar: <strong>0</strong></span>
+        <button id="ssbm-tum-acik-sec" type="button" class="ikincil kucuk" data-ui-id="M3-S3-B45">Tüm Erişilebilir PC'leri Seç</button>
+      </div>
+      <p class="ipucu sifir-alt ust-bosluk">Seçili bilgisayar varsa tarayıcı kilidi ve sınav URL'si doğrudan o bilgisayarlara gönderilir.</p>
+    </div>
+    <div class="ust-bosluk">
+      <label class="onay-kutusu"><input id="ssbm-internet-kilitle" type="checkbox" checked> Tarayıcıyı yalnızca öğrenci portalına kilitle (Beyaz Liste + Sınav Modu)</label>
+      <label class="onay-kutusu"><input id="ssbm-tarayicida-ac" type="checkbox" checked> Öğrenci ekranlarında sınav portalını otomatik aç (Chromium)</label>
+    </div>
+    <div class="pencere-butonlar">
+      <button id="ssbm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B41">Vazgeç</button>
+      <button id="ssbm-baslat" type="button" class="birincil" data-ui-id="M3-S3-B42">Sınavı Aktif Et ve Başlat</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="oturum-puanla-modal" class="genis">
+  <form id="oturum-puanla-formu" method="dialog">
+    <h2 id="opm-baslik">Öğrenci Sınav Kağıdı</h2>
+    <p id="opm-meta" class="ipucu"></p>
+    <div id="opm-cevaplar" class="oturum-cevaplar-liste"></div>
+    <details id="opm-olay-kutu" class="ust-bosluk">
+      <summary>Odak / Ekran Değişimi Kayıtları</summary>
+      <div id="opm-olaylar" class="ust-bosluk"></div>
+    </details>
+    <div class="pencere-butonlar">
+      <button id="opm-kapat" value="kapat" class="ikincil" formnovalidate data-ui-id="M3-S3-B44">Kapat</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Küresel toast bildirim kutusu -->
 <div id="bildirim" class="bildirim" role="status" hidden></div>
 
@@ -4435,6 +5019,7 @@ window.PSY_REFERANS = {
         aciklama: "Ödevler, teslim takibi, masaüstüne ders materyali dağıtımı ve tek / seçili / tüm teslimleri indirme." },
       { kod: "S2", ad: "Sınıflar ve Kodlar", ikon: "kisiler",
         aciklama: "Sınıf listeleri, öğrenci teslim kodları ve öğrenci portalı ayarları." },
+      { kod: "S3", ad: "Ders Sonu Sınavı", ikon: "odev", aciklama: "Kısa ders sonu sınavları, soru bankası, tek tık tarayıcı kilidi, canlı takip ve soru analizi." },
     ] },
     { kod: "M4", ad: "Kayıtlar", ikon: "gecmis", sayfalar: [
       { kod: "S1", ad: "İşlem Geçmişi", ikon: "gecmis", aciklama: "Tüm işlerin öğretmen, hedef listesi ve bilgisayar bazında sonuçları." },
@@ -4495,6 +5080,33 @@ window.PSY_REFERANS = {
     "M1-S1-B22": ["Kilitleri aç", "Öğrenci bilgisayarlarındaki ekran kilidini açar"],
     "M1-S1-B23": ["Duyuru gönder", "Seçili öğrenci ekranlarında bildirim ve mesaj penceresi açar"],
     "M1-S1-B24": ["İnternet erişimini kısıtla/aç", "Yerel ağ açık kalacak şekilde dış interneti kısıtlar veya açar"],
+    "M1-S1-B25": ["Ses kontrolü penceresi", "Seçili öğrenci bilgisayarlarının sesini kapatma, kısma ve eski haline getirme penceresini açar"],
+    "M1-S1-B26": ["Sınıf haritası görünümü", "Bilgisayarları sürükle-bırak sınıf düzeni üzerinde gösterir"],
+    "M1-S1-B27": ["Bilgisayar sıralama seçici", "Kutucuk ve liste görünümünü ad/IP veya sınıf haritası sırasına göre sıralar"],
+    "M1-S1-B28": ["Yerleşimi düzenle", "Sınıf haritasında sürükle-bırak düzenleme kipini açar"],
+    "M1-S1-B29": ["Şablon: U-Düzeni", "Bilgisayarları U düzenine göre yerleştirir"],
+    "M1-S1-B30": ["Şablon: 2'li Sıra", "Bilgisayarları 2'li sıralar halinde yerleştirir"],
+    "M1-S1-B31": ["Şablon: 3'lü Sıra", "Bilgisayarları 3'lü sıralar halinde yerleştirir"],
+    "M1-S1-B32": ["Haritaya öğretmen masası ekle", "Sınıf haritasına öğretmen masası işaretçisi ekler"],
+    "M1-S1-B33": ["Haritaya akıllı tahta ekle", "Sınıf haritasına akıllı tahta işaretçisi ekler"],
+    "M1-S1-B34": ["Haritaya kapı ekle", "Sınıf haritasına kapı işaretçisi ekler"],
+    "M1-S1-B35": ["Yerleşimi kaydet", "Sınıf haritası konumlarını ve oda öğelerini kaydeder"],
+    "M1-S1-B36": ["Harita düzenlemeyi iptal et", "Değişiklikleri kaydetmeden düzenleme kipinden çıkar"],
+    "M1-S1-B37": ["Tamamen sessize al", "Seçili bilgisayarların sesini önceki düzeyi saklayarak kapatır"],
+    "M1-S1-B38": ["Belirlenen düzeye kıs", "Seçili bilgisayarların sesini seçilen yüzdeye düşürür"],
+    "M1-S1-B39": ["Sesi eski haline getir", "Seçili bilgisayarların sesini kaydedilen önceki düzeyine döndürür"],
+    "M1-S1-B40": ["Ses penceresini kapat", "Ses kontrolü penceresini kapatır"],
+    "M1-S1-B41": ["Sekme: Kısıt ve kategoriler", "İnternet kısıtı penceresinde kategori ve profil sekmesini açar"],
+    "M1-S1-B42": ["Sekme: Tarayıcı eklentisi dağıtımı", "İnternet kısıtı penceresinde Chromium/Firefox eklenti dağıtım sekmesini açar"],
+    "M1-S1-B43": ["Seçili PC'lere kısıtı uygula", "Seçili kategori, profil ve site kurallarını tarayıcı eklentisi ve politikasıyla uygular"],
+    "M1-S1-B44": ["İnternet kısıtını kaldır (serbest)", "Seçili bilgisayarlarda tüm kategori ve beyaz liste kısıtlarını kaldırır"],
+    "M1-S1-B45": ["Özel site listelerini kaydet", "Öğretmenin özel engelli ve izinli alan adı listelerini kaydeder"],
+    "M1-S1-B46": ["İnternet penceresini kapat", "İnternet kısıtı penceresini kapatır"],
+    "M1-S1-B47": ["Öğrenci tarayıcılarına eklenti kur/güncelle", "Chromium (.crx/politika) ve Firefox-ESR (.xpi/politika) eklentisini SSH ile kurar"],
+    "M1-S1-B48": ["Eklenti durumunu denetle", "Seçili bilgisayarlarda tarayıcı eklentisinin kurulum durumunu okur"],
+    "M1-S1-B49": ["Tarayıcı eklentisini kaldır", "Öğrenci bilgisayarlarından kısıt eklentisini ve politikalarını temizler"],
+    "M1-S1-B50": ["AMO imzalı Firefox .xpi yükle", "Standart Firefox sürümleri için imzalı eklenti paketi yükler"],
+    "M1-S1-B51": ["AMO .xpi paketini kaldır", "Yüklü AMO paketini silip yerel Firefox-ESR dağıtımına döner"],
 
     "M1-S2-B1": ["Kimlikleri oku (adım 1)", "Parola göndermeden bilgisayarın SSH kimliğini (parmak izi) okur"],
     "M1-S2-B2": ["Onayla (adım 1)", "Okunan kimlikleri onaylar (klon kimlik uyarısıyla)"],
@@ -4644,6 +5256,52 @@ window.PSY_REFERANS = {
     "M3-S2-B12": ["Kartları yazdır", "Kod kartlarını yazdırır"],
     "M3-S2-B13": ["Kapat (kod penceresi)", "Kodlar bellekten ve sayfadan silinir"],
     "M3-S2-B14": ["Portal ayarlarını kaydet", "Adres adı ve izinli laboratuvar ağları"],
+
+    "M3-S3-B1": ["Yeni Sınav", "Yeni ders sonu sınavı oluşturma penceresini açar"],
+    "M3-S3-B2": ["Yenile", "Sınav listesini günceller"],
+    "M3-S3-B3": ["Sınıf filtresi", "Sınavları seçilen sınıfa göre süzer"],
+    "M3-S3-B4": ["Sınav listesi", "Soru bankasından sınav listesine döner"],
+    "M3-S3-B5": ["Soru ekle", "Seçili sınava yeni soru ekler"],
+    "M3-S3-B6": ["Toplu içe aktar", "Aiken, CSV veya JSON biçiminde toplu soru yükler"],
+    "M3-S3-B7": ["Sınıfta Başlat", "Sınavı aktif edip öğrenci ekranlarında açar"],
+    "M3-S3-B8": ["Sınav listesi", "Canlı takip ekranından sınav listesine döner"],
+    "M3-S3-B9": ["Sınav listesi", "Analiz ekranından sınav listesine döner"],
+    "M3-S3-B10": ["Sınıfta Başlat (Satır)", "İlgili sınavı sınıfa başlatır"],
+    "M3-S3-B11": ["Sorular", "Sınavın soru bankasını düzenler"],
+    "M3-S3-B12": ["Canlı Takip", "Öğrenci ilerleme ve odak durumunu izler"],
+    "M3-S3-B13": ["Analiz", "Soru güçlüğü ve sınıf not dökümünü gösterir"],
+    "M3-S3-B14": ["Sınav Ayarları", "Sınav süresi, PIN ve seçeneklerini düzenler"],
+    "M3-S3-B15": ["Sınavı Kopyala", "Sınavı ve sorularını başka veya aynı sınıfa kopyalar"],
+    "M3-S3-B16": ["Durumu Değiştir", "Sınavı açar, kapatır veya arşivler"],
+    "M3-S3-B17": ["Sınavı Sil", "Sınavı ve tüm oturumlarını kalıcı olarak siler"],
+    "M3-S3-B18": ["Soru Sırası", "Soruyu listede yukarı veya aşağı taşır"],
+    "M3-S3-B19": ["Soru Düzenle", "Seçili soruyu düzenler"],
+    "M3-S3-B20": ["Soru Sil", "Seçili soruyu sınavdan kaldırır"],
+    "M3-S3-B21": ["Ekranlara Aç", "Sınavı tekrar sınıfa yayar"],
+    "M3-S3-B22": ["Tümüne +5 dk", "Devam eden tüm öğrencilere +5 dakika ek süre verir"],
+    "M3-S3-B23": ["Sınavı Bitir", "Tüm oturumları kapatır ve varsa internet kısıtını açar"],
+    "M3-S3-B24": ["Analiz & Notlar", "Takip ekranından sınav analiz raporuna geçer"],
+    "M3-S3-B25": ["İncele / Puanla", "Öğrenci cevap kağıdını ve açık uçlu puanlamayı açar"],
+    "M3-S3-B26": ["Öğrenciye +5 dk", "Seçili öğrenciye +5 dakika ek süre verir"],
+    "M3-S3-B27": ["Oturumu Sıfırla", "Öğrencinin sınava yeniden girmesi için oturumu sıfırlar"],
+    "M3-S3-B28": ["Not Çizelgesi CSV İndir", "Sınav sonuçlarını Excel uyumlu CSV olarak indirir"],
+    "M3-S3-B29": ["Raporu Yazdır / PDF", "Soru analizi ve sınıf not raporunu yazdırır"],
+    "M3-S3-B30": ["Sınav İptal", "Sınav oluşturma/düzenleme penceresini kapatır"],
+    "M3-S3-B31": ["Sınavı Kaydet", "Sınav ayarlarını kaydeder"],
+    "M3-S3-B32": ["Görseli Kaldır", "Soruya eklenen görsel bağlantısını kaldırır"],
+    "M3-S3-B33": ["Şık Ekle", "Çoktan seçmeli soruya yeni seçenek satırı ekler"],
+    "M3-S3-B34": ["Şık Sil", "Çoktan seçmeli soru seçeneğini siler"],
+    "M3-S3-B35": ["Çift Ekle", "Eşleştirme sorusuna yeni çift ekler"],
+    "M3-S3-B36": ["Çift Sil", "Eşleştirme çiftini siler"],
+    "M3-S3-B37": ["Soru İptal", "Soru ekleme/düzenleme penceresini kapatır"],
+    "M3-S3-B38": ["Soruyu Kaydet", "Soruyu sınav bankasına kaydeder"],
+    "M3-S3-B39": ["İçe Aktar Kapat", "Toplu soru içe aktarım penceresini kapatır"],
+    "M3-S3-B40": ["Soruları İçe Aktar", "Yapıştırılan Aiken, CSV veya JSON sorularını ekler"],
+    "M3-S3-B41": ["Başlat İptal", "Sınıfta sınav başlatma penceresini kapatır"],
+    "M3-S3-B42": ["Sınavı Aktif Et ve Başlat", "Sınavı açar, istenirse interneti kilitler ve PC'lere gönderir"],
+    "M3-S3-B43": ["Puanı Kaydet", "Öğrenci sorusuna manuel puan ve geri bildirim yazar"],
+    "M3-S3-B44": ["Kağıt Kapat", "Öğrenci cevap kağıdı penceresini kapatır"],
+    "M3-S3-B45": ["Tüm Erişilebilir PC'leri Seç", "Çevrimiçi öğrenci bilgisayarlarını otomatik seçer"],
 
     "M4-S1-B1": ["Yenile", "İş listesini yeniler"],
     "M4-S1-B2-*": ["Ayrıntı (satır)", "İşin hedef listesi ve sonuçları"],
@@ -5055,7 +5713,7 @@ window.PSY_REFERANS = {
       sudo: true, yerlesik: true },
   ];
 
-  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.6.0 · DEMO",
+  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.9.0 · DEMO",
     okul: demoOkul, ogretmen: demoOgretmenler[0], ogretmenler_ozet: demoOgretmenler }));
   yol("POST", "/api/cikis", () => { throw new Hata(409, "DEMO: önizlemede çıkış yapılmaz."); });
   yol("GET", "/api/cihazlar", () => cihazlar.map(gorunumu));
@@ -5663,16 +6321,16 @@ window.PSY_REFERANS = {
   yol("GET", "/api/isler", () => [...gecmis].reverse().map((k) => { isIlerlet(k); const { hedefler, parametreler, ...ust } = disa(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...ust }; }));
   yol("GET", "/api/isler/(\\w+)", (_, [id]) => { const k = isler.get(id); if (!k) throw new Hata(404, "İş bulunamadı"); isIlerlet(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...disa(k) }; });
   yol("POST", "/api/isler/(\\w+)/iptal", (_, [id]) => { const k = isler.get(id); if (!k || k.durum !== "calisiyor") throw new Hata(409, "İş çalışmıyor veya zaten bitti"); k._iptal = true; return { tamam: true, not: "İptal, güvenli noktada durdurur; başlamış adımları geri almaz" }; });
-  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.8.2 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
+  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.9.0 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
   yol("POST", "/api/ayarlar", (g) => { saklama = g.saklama_adedi; return { saklama_adedi: saklama }; });
 
   let demoSistemYedekler = [
     {
-      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.8.0.tar.gz",
+      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.9.0.tar.gz",
       boyut: 19450880,
       sha256: "da8ed4ce9e6e9170c47dfaa2f412abcc4b6dc7c04ce5ed3166cb575a9c38742f",
       olusturma_zamani: "2026-11-07T16:00:00+03:00",
-      uygulama_surumu: "0.8.0",
+      uygulama_surumu: "0.9.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: "Dönem başı tam sistem ve taşıma yedeği (.deb + yedekten-kur.sh dahil)",
       secenekler: { deb_dahil: true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -5680,7 +6338,7 @@ window.PSY_REFERANS = {
     },
   ];
   const demoSistemOzeti = () => ({
-    uygulama_surumu: "0.8.0",
+    uygulama_surumu: "0.9.0",
     okul_adi: demoOkul.ad,
     cihaz_sayisi: cihazlar.length,
     ogretmen_sayisi: demoOgretmenler.length,
@@ -5693,17 +6351,17 @@ window.PSY_REFERANS = {
     galeri_gorsel_sayisi: 3,
     deb_hazir: true,
     deb_uretilebilir: true,
-    deb_paketi: "pardus-sinif-yonetimi_0.8.0_amd64.deb",
+    deb_paketi: "pardus-sinif-yonetimi_0.9.0_amd64.deb",
     deb_boyut: 18830608,
   });
   yol("GET", "/api/sistem-yedek", () => ({ sistem: demoSistemOzeti(), yedekler: demoSistemYedekler }));
   yol("POST", "/api/sistem-yedek/olustur", (g) => {
     const yeni = {
-      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.8.0.tar.gz`,
+      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.9.0.tar.gz`,
       boyut: g && g.deb_dahil === false ? 620400 : 19450880,
       sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       olusturma_zamani: new Date().toISOString(),
-      uygulama_surumu: "0.8.0",
+      uygulama_surumu: "0.9.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: (g && g.aciklama) || "DEMO Tam Sistem Yedeği",
       secenekler: { deb_dahil: g ? g.deb_dahil !== false : true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -5715,7 +6373,7 @@ window.PSY_REFERANS = {
   yol("POST", "/api/sistem-yedek/incele", () => ({
     gecerli: true,
     format: "pardus-sinif-yonetimi-yedek",
-    uygulama_surumu: "0.8.0",
+    uygulama_surumu: "0.9.0",
     olusturma_zamani: new Date().toISOString(),
     ozet: demoSistemOzeti(),
   }));
@@ -5739,8 +6397,74 @@ window.PSY_REFERANS = {
     durum: "basarili", mesaj: `duyuru gösterildi: ${g.mesaj}`,
   })));
   yol("POST", "/api/sinif/internet", (g) => isBaslat(g.kisitla ? "sinif_internet_kisitla" : "sinif_internet_ac", g.cihazlar, g, () => ({
-    durum: "basarili", mesaj: g.kisitla ? "dış internet kısıtlandı (yerel ağ açık)" : "internet kısıtlaması kaldırıldı",
+    durum: "basarili", mesaj: g.kisitla ? "dış internet kısıtlandı (tarayıcı eklentisi)" : "internet kısıtlaması kaldırıldı",
   })));
+  let demoInternetAyar = {
+    ek_engelli: [],
+    ek_izinli: ["eba.gov.tr"],
+    son_kip: "kara_liste",
+    son_kategoriler: ["yapay_zeka", "oyun", "video", "sosyal_medya", "vpn_proxy"],
+    gizli_sekme_engelle: true,
+  };
+  const demoInternetKatalog = {
+    kategoriler: {
+      yapay_zeka: { ad: "Yapay Zeka (AI)", ikon: "🤖", alanlar: ["chatgpt.com", "openai.com", "claude.ai", "gemini.google.com", "deepseek.com"] },
+      oyun: { ad: "Oyun & Oyun Portalları", ikon: "🎮", alanlar: ["poki.com", "crazygames.com", "y8.com", "roblox.com", "steampowered.com"] },
+      video: { ad: "Video & Canlı Yayın", ikon: "📺", alanlar: ["youtube.com", "tiktok.com", "twitch.tv", "kick.com", "netflix.com"] },
+      sosyal_medya: { ad: "Sosyal Medya & Sohbet", ikon: "💬", alanlar: ["instagram.com", "x.com", "discord.com", "whatsapp.com", "reddit.com"] },
+      vpn_proxy: { ad: "VPN, Proxy & Eklenti Mağazası", ikon: "🔓", alanlar: ["croxyproxy.com", "protonvpn.com", "chromewebstore.google.com"] },
+      kopya_paylasim: { ad: "Kopya / Çözüm & Kod Paylaşım", ikon: "✍️", alanlar: ["eodev.com", "brainly.com", "stackoverflow.com", "pastebin.com"] },
+      bulut_depolama: { ad: "Bulut & Dosya Paylaşım", ikon: "☁️", alanlar: ["drive.google.com", "wetransfer.com", "mega.nz", "dropbox.com"] },
+      muzik: { ad: "Müzik & Eğlence", ikon: "🎵", alanlar: ["spotify.com", "music.youtube.com", "soundcloud.com"] },
+      alisveris_forum: { ad: "Alışveriş & Forum/Sözlük", ikon: "🛒", alanlar: ["trendyol.com", "hepsiburada.com", "eksisozluk.com"] },
+    },
+    profiller: {
+      serbest: { ad: "Serbest (Kısıt Yok)", aciklama: "Tüm kısıtları kaldırır", kip: "acik", kategoriler: [], izinli_alanlar: [], gizli_sekme_engelle: false },
+      ders_odak: { ad: "Ders Odak Modu", aciklama: "AI, oyun, video, sosyal medya ve VPN kapalı", kip: "kara_liste", kategoriler: ["yapay_zeka", "oyun", "video", "sosyal_medya", "vpn_proxy"], izinli_alanlar: ["eba.gov.tr"], gizli_sekme_engelle: true },
+      kodlama_dersi: { ad: "Kodlama Dersi Modu", aciklama: "AI, oyun, sosyal medya ve kopya kapalı", kip: "kara_liste", kategoriler: ["yapay_zeka", "oyun", "sosyal_medya", "vpn_proxy", "kopya_paylasim"], izinli_alanlar: ["docs.python.org", "scratch.mit.edu"], gizli_sekme_engelle: true },
+      sinav_kilidi: { ad: "Sınav Kilidi (Yalnız Sınav Portalı)", aciklama: "Yalnız ogretmen.lab açık", kip: "beyaz_liste", kategoriler: [], izinli_alanlar: ["ogretmen.lab", "localhost"], gizli_sekme_engelle: true },
+      tam_kisit: { ad: "Tam Dış İnternet Kısıtı", aciklama: "Yalnız yerel ağ açık", kip: "beyaz_liste", kategoriler: [], izinli_alanlar: ["ogretmen.lab", "localhost"], gizli_sekme_engelle: true },
+    },
+    eklenti: { chromium_ext_id: "demokisiteklentilabkaptanipardus", firefox_gecko_id: "lab-kaptani-kisit@pardus.local", firefox_imzali: false, surum: "1.0.0" },
+  };
+  yol("GET", "/api/internet/katalog", () => ({ ...demoInternetKatalog, ayarlar: demoInternetAyar }));
+  yol("POST", "/api/internet/ayarlar", (g) => {
+    demoInternetAyar = { ...demoInternetAyar, ...g };
+    return demoInternetAyar;
+  });
+  yol("POST", "/api/internet/uygula", (g) => isBaslat(g.kip === "acik" ? "sinif_internet_ac" : "sinif_internet_kisitla", g.cihazlar, g, (c) => {
+    c.internet_durumu = { kip: g.kip, profil: g.profil_adi || g.kip, kategoriler: g.kategoriler || [], eklenti_kurulu: true, zaman: SIMDI() };
+    return { durum: "basarili", mesaj: g.kip === "acik" ? "İnternet erişimi serbest bırakıldı" : `İnternet kısıtı uygulandı (${g.profil_adi || g.kip})` };
+  }));
+  yol("POST", "/api/internet/eklenti", (g) => isBaslat(`sinif_eklenti_${g.eylem || "durum"}`, g.cihazlar, g, () => ({
+    durum: "basarili", mesaj: `DEMO: eklenti (${g.eylem || "durum"}) tamamlandı`,
+  })));
+  yol("DELETE", "/api/internet/firefox-amo", () => ({ tamam: true, eklenti: demoInternetKatalog.eklenti }));
+  yol("POST", "/api/sinif/ses", (g) => isBaslat(`sinif_ses_${g.eylem || "sessiz"}`, g.cihazlar, g, (c) => {
+    c.ses_durumu = { eylem: g.eylem || "sessiz", seviye: g.eylem === "sessiz" ? 0 : (g.seviye ?? 20), sessiz: g.eylem === "sessiz", zaman: SIMDI() };
+    return { durum: "basarili", mesaj: g.eylem === "geri" ? "ses eski haline getirildi" : g.eylem === "kis" ? `ses %${g.seviye ?? 20} düzeyine kısıldı` : "ses kapatıldı" };
+  }));
+  let demoHaritaDuzenler = {
+    "Bilişim-1": {
+      genislik: 960, yukseklik: 540, izgara: 20,
+      ogeler: [
+        { id: "tahta_1", tur: "tahta", etiket: "Akıllı Tahta", x: 380, y: 20 },
+        { id: "ogretmen_1", tur: "ogretmen_masasi", etiket: "Öğretmen Masası", x: 40, y: 20 },
+      ],
+    },
+  };
+  yol("GET", "/api/harita", () => ({ duzenler: demoHaritaDuzenler }));
+  yol("POST", "/api/harita", (g) => {
+    const lab = g.grup || "Laboratuvar";
+    demoHaritaDuzenler[lab] = { genislik: g.genislik || 960, yukseklik: g.yukseklik || 540, izgara: g.izgara || 20, ogeler: g.ogeler || [] };
+    if (g.konumlar) {
+      for (const [cid, pos] of Object.entries(g.konumlar)) {
+        const c = cihazlar.find((x) => x.id === cid);
+        if (c && pos) { c.harita_x = pos.x; c.harita_y = pos.y; }
+      }
+    }
+    return { tamam: true, duzenler: demoHaritaDuzenler };
+  });
   yol("POST", "/api/sinif/masaustu-url", (g) => isBaslat("sinif_masaustu_url", g.cihazlar, g, () => ({
     durum: "basarili", mesaj: `masaüstüne web bağlantısı bırakıldı: ${g.baslik}.html${g.otomatik_ac ? " (tarayıcıda açıldı)" : ""}`,
   })));
@@ -5945,6 +6669,132 @@ window.PSY_REFERANS = {
     { sira: 2, goreli_yol: "Labirent/sesler/zipla.wav", boyut: 280000, sha256: "60303ae22b998861bce3" },
     { sira: 3, goreli_yol: "Labirent/BENIOKU.txt", boyut: 420, sha256: "fd61a03af4f77d870fc2" }]);
 
+  /* ---- ders sonu sınavı ---- */
+  const demoSinavlar = [
+    {
+      id: "sx1", sinif_id: "s9a", sinif: "9-A", baslik: "Python Döngüler Çıkış Sınavı",
+      aciklama: "Ders sonu kısa değerlendirme (5 soru).", sure_dk: 10, giris_tipi: "her_ikisi",
+      sinav_pin: "K7M-4P9", soru_karistir: 1, sik_karistir: 1, havuz_adedi: null,
+      sonuc_politikasi: "hemen_puan", odak_takibi: 1, internet_kilidi: 1,
+      durum: "aktif", durum_adi: "Aktif (Açık)", soru_sayisi: 2, toplam_puan: 25,
+      katilimci_sayisi: 2, ogrenci_sayisi: 4,
+      sorular: [
+        { id: "sq1", sira: 1, tur: "tek_secim", metin: "range(3) hangi sayıları üretir?", kod_blogu: "list(range(3))", gorsel_adi: null, secenekler: ["1, 2, 3", "0, 1, 2", "0, 1, 2, 3"], dogru_cevap: 1, puan: 10, etiket: "Döngüler" },
+        { id: "sq2", sira: 2, tur: "acik_uclu", metin: "1'den 5'e kadar sayıları yazdıran for döngüsünü yazınız.", kod_blogu: "", gorsel_adi: null, secenekler: [], dogru_cevap: "for i in range(1, 6): print(i)", puan: 15, etiket: "Kod Yazma" },
+      ],
+    },
+  ];
+  const _demoOzet = (s) => ({
+    ...s,
+    soru_sayisi: s.sorular.length,
+    toplam_puan: s.sorular.reduce((a, b) => a + Number(b.puan || 0), 0),
+  });
+  yol("GET", "/api/sinav", () => demoSinavlar.map(_demoOzet));
+  yol("POST", "/api/sinav", (g) => {
+    const s = odev.siniflar.find((x) => x.id === g.sinif_id) || { id: g.sinif_id, ad: "9-A", ogrenci_sayisi: 4 };
+    const yeni = {
+      ...g, id: yeniId("sx"), sinif: s.ad, durum: "taslak", durum_adi: "Taslak",
+      sinav_pin: g.sinav_pin || "R3N-8T5", katilimci_sayisi: 0, ogrenci_sayisi: s.ogrenci_sayisi || 0,
+      sorular: [],
+    };
+    demoSinavlar.unshift(yeni);
+    return { id: yeni.id, sinav: _demoOzet(yeni) };
+  });
+  yol("GET", "/api/sinav/oturum/(\\w+)", (_, [oid]) => ({
+    oturum: { id: oid, sinav_id: "sx1", sinav_baslik: "Python Döngüler Çıkış Sınavı", numara: "101", ad_soyad: "Ahmet Yılmaz", durum: "teslim", toplam_puan: 10, azami_puan: 25, odak_kaybi: 0, istemci_ip: "192.168.10.21" },
+    cevaplar: [
+      { no: 1, soru_id: "sq1", tur: "tek_secim", metin: "range(3) hangi sayıları üretir?", kod_blogu: "", secenekler: ["1, 2, 3", "0, 1, 2", "0, 1, 2, 3"], dogru_cevap: 1, azami_puan: 10, ogrenci_cevabi: 1, alinan_puan: 10, dogru_mu: 1, ogretmen_notu: "" },
+      { no: 2, soru_id: "sq2", tur: "acik_uclu", metin: "1'den 5'e kadar for döngüsü yazınız.", kod_blogu: "", secenekler: [], dogru_cevap: "", azami_puan: 15, ogrenci_cevabi: "for i in range(1,6):\n  print(i)", alinan_puan: null, dogru_mu: null, ogretmen_notu: "" },
+    ],
+    olaylar: [],
+  }));
+  yol("POST", "/api/sinav/oturum/(\\w+)/puanla", (g) => ({ tamam: true, alinan_puan: g.puan, toplam_puan: 10 + Number(g.puan || 0) }));
+  yol("GET", "/api/sinav/(\\w+)", (_, [id]) => _demoOzet(demoSinavlar.find((x) => x.id === id) || demoSinavlar[0]));
+  yol("PUT", "/api/sinav/(\\w+)", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) Object.assign(x, g);
+    return { tamam: true, sinav: _demoOzet(x || demoSinavlar[0]) };
+  });
+  yol("DELETE", "/api/sinav/(\\w+)", (_, [id]) => {
+    const i = demoSinavlar.findIndex((s) => s.id === id);
+    if (i >= 0) demoSinavlar.splice(i, 1);
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/durum", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) {
+      const m = { ac: ["aktif", "Aktif (Açık)"], kapat: ["kapali", "Kapalı"], arsivle: ["arsiv", "Arşiv"], arsivden_cikar: ["kapali", "Kapalı"] }[g.eylem];
+      if (m) [x.durum, x.durum_adi] = m;
+    }
+    return { durum: x ? x.durum : "aktif" };
+  });
+  yol("POST", "/api/sinav/(\\w+)/kopyala", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id) || demoSinavlar[0];
+    const kopya = { ...x, id: yeniId("sx"), baslik: g.yeni_baslik || `${x.baslik} (Kopya)`, durum: "taslak", durum_adi: "Taslak", sorular: x.sorular.map((q) => ({ ...q, id: yeniId("sq") })) };
+    demoSinavlar.unshift(kopya);
+    return { id: kopya.id, sinav: _demoOzet(kopya) };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id) || demoSinavlar[0];
+    const q = { ...g, id: yeniId("sq"), sira: x.sorular.length + 1 };
+    x.sorular.push(q);
+    return q;
+  });
+  yol("PUT", "/api/sinav/sorular/(\\w+)", (g, [qid]) => {
+    for (const s of demoSinavlar) {
+      const q = s.sorular.find((x) => x.id === qid);
+      if (q) { Object.assign(q, g); return q; }
+    }
+    return g;
+  });
+  yol("DELETE", "/api/sinav/sorular/(\\w+)", (_, [qid]) => {
+    for (const s of demoSinavlar) s.sorular = s.sorular.filter((x) => x.id !== qid);
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular/sirala", (g, [id]) => {
+    const x = demoSinavlar.find((s) => s.id === id);
+    if (x) x.sorular.sort((a, b) => g.soru_idler.indexOf(a.id) - g.soru_idler.indexOf(b.id));
+    return { tamam: true };
+  });
+  yol("POST", "/api/sinav/(\\w+)/sorular/ice-aktar", () => ({ eklenen: 1, hatalar: [] }));
+  yol("POST", "/api/sinav/(\\w+)/ek-sure", () => ({ tamam: true, etkilenen: 2 }));
+  yol("POST", "/api/sinav/(\\w+)/bitir", () => ({ tamam: true, kapatilan: 2 }));
+  yol("POST", "/api/sinav/(\\w+)/oturum-sifirla", () => ({ tamam: true, silindi: true }));
+  yol("GET", "/api/sinav/(\\w+)/takip", (_, [id]) => {
+    const s = demoSinavlar.find((x) => x.id === id) || demoSinavlar[0];
+    return {
+      sinav: _demoOzet(s),
+      ogrenciler: [
+        { ogrenci_id: "o1", numara: "101", ad_soyad: "Ahmet Yılmaz", oturum_id: "dot1", durum: "teslim", cevaplanan: 2, toplam_soru: 2, kalan_sn: null, toplam_puan: 10, azami_puan: 25, odak_kaybi: 0, bekleyen_acik_uclu: 1, istemci_ip: "192.168.10.21", teslim_zamani: "28.09.2026 14:20" },
+        { ogrenci_id: "o2", numara: "102", ad_soyad: "Ayşe Kaya", oturum_id: "dot2", durum: "devam", cevaplanan: 1, toplam_soru: 2, kalan_sn: 410, toplam_puan: null, azami_puan: 25, odak_kaybi: 1, bekleyen_acik_uclu: 0, istemci_ip: "192.168.10.22", teslim_zamani: null },
+      ],
+      ozet: { toplam: 2, girmedi: 0, devam: 1, teslim: 1, odak_uyarisi: 1, bekleyen_puanlama: 1 },
+    };
+  });
+  yol("GET", "/api/sinav/(\\w+)/analiz", (_, [id]) => {
+    const s = demoSinavlar.find((x) => x.id === id) || demoSinavlar[0];
+    return {
+      sinav: _demoOzet(s),
+      ozet: { katilim: 2, toplam_ogrenci: 4, azami_puan: 25, ortalama: 17.5, medyan: 17.5, en_yuksek: 25, en_dusuk: 10, ortalama_yuzde: 70.0, bekleyen_acik_uclu: 1 },
+      sorular: s.sorular.map((q, i) => ({ soru_id: q.id, sira: i + 1, tur: q.tur, metin: q.metin, etiket: q.etiket, puan: q.puan, cevaplanan: 2, dogru_sayisi: 2 - i, yanlis_sayisi: i, bos_sayisi: 0, basari_yuzdesi: i === 0 ? 100.0 : 50.0 })),
+      ogrenciler: [
+        { numara: "101", ad_soyad: "Ahmet Yılmaz", durum: "teslim", toplam_puan: 20, azami_puan: 25, odak_kaybi: 0, teslim_zamani: "28.09.2026 14:20" },
+      ],
+    };
+  });
+  yol("POST", "/api/sinif/sinav-baslat", (g) => {
+    const s = demoSinavlar.find((x) => x.id === g.sinav_id);
+    if (s) { s.durum = "aktif"; s.durum_adi = "Aktif"; }
+    const j = (g.cihazlar || []).length ? isBaslat("sinif_sinav_baslat", g.cihazlar, g, () => ({ durum: "basarili", asama: "sinav", mesaj: "Sınav kilidi ve portal açıldı (DEMO)" })) : { is_id: null };
+    return { tamam: true, sinav_id: g.sinav_id, durum: "aktif", is_id: j.is_id, portal_url: "http://ogretmen.lab:8090/#sinav" };
+  });
+  yol("POST", "/api/sinif/sinav-bitir", (g) => {
+    const s = demoSinavlar.find((x) => x.id === g.sinav_id);
+    if (s) { s.durum = "kapali"; s.durum_adi = "Kapalı"; }
+    const j = (g.cihazlar || []).length && g.interneti_ac ? isBaslat("sinif_internet_acik", g.cihazlar, g, () => ({ durum: "basarili", asama: "internet", mesaj: "İnternet serbest bırakıldı (DEMO)" })) : { is_id: null };
+    return { tamam: true, sinav_id: g.sinav_id, durum: "kapali", kapatilan: 1, is_id: j.is_id };
+  });
+
   /* ---- fetch ---- */
   const gercekFetch = window.fetch.bind(window);
   window.fetch = async (girdi, secenekler = {}) => {
@@ -5953,6 +6803,10 @@ window.PSY_REFERANS = {
     const metod = (secenekler.method || "GET").toUpperCase();
     await bekle(80 + Math.random() * 160);
     try {
+      if (metod === "POST" && url.pathname === "/api/internet/firefox-amo") {
+        demoInternetKatalog.eklenti.firefox_imzali = true;
+        return yanit({ tamam: true, gecko_id: "lab-kaptani-kisit@pardus.local", surum: "1.0.0", imzali: true });
+      }
       if (metod === "POST" && url.pathname === "/api/paketler") {
         const dosya = secenekler.body;
         const basliklar = secenekler.headers || {};
@@ -6011,6 +6865,7 @@ window.PSY_REFERANS = {
     [/\/api\/odev\/teslimler\/\w+\/zip/, "tek teslim (ZIP)"],
     [/\/api\/odev\/teslimler\/\w+\/dosya\/\d+/, "tek dosya"],
     [/\/api\/odev\/siniflar\/\w+\/csv/, "sınıf listesi (CSV, kodsuz)"],
+    [/\/api\/sinav\/\w+\/csv/, "sınav not çizelgesi (CSV)"],
     [/\/api\/isler\/\w+\/csv/, "işlem sonuçları (CSV)"],
   ];
   window.PSY_DEMO = {
@@ -6274,7 +7129,7 @@ function sayfaYetkiliMi(kod) {
   const ogr = Uyg.ogretmen;
   if (!ogr || ogr.rol === "admin") return true;
   const yetkiler = Array.isArray(ogr.yetkiler) ? ogr.yetkiler : [];
-  if (["M1-S1", "M2-S1", "M2-S4", "M2-S5", "M3-S1", "M3-S2"].includes(kod)) return true;
+  if (["M1-S1", "M2-S1", "M2-S4", "M2-S5", "M3-S1", "M3-S2", "M3-S3"].includes(kod)) return true;
   if (kod === "M4-S1") return false; // Yalnızca Admin rolündeki öğretmenler görebilir (Soru 1 kararı)
   if (["M2-S2", "M2-S3"].includes(kod)) return yetkiler.includes("paket_gorunum");
   if (kod === "M2-S6") return true; // Araç Mağazası tüm öğretmenlere açıktır; yetki kontrolü çalıştırma anında yapılır.
@@ -6299,6 +7154,15 @@ const SEZGISEL_MENULER = [
         alt: "Teslimler, Materyal, Öğrenci Kartları",
         sayfalar: [
           ["M3-S1", "📚 Ödev Teslimleri & Masaüstüne Dağıtım"],
+        ],
+      },
+      {
+        id: "nav-sinav",
+        emoji: "📝",
+        baslik: "Ders Sonu Sınavı",
+        alt: "Soru Bankası, Canlı Takip & Analiz",
+        sayfalar: [
+          ["M3-S3", "📝 Ders Sonu Sınavı"],
         ],
       },
       {
@@ -6909,10 +7773,11 @@ class CihazTablosu {
   /** Laboratuvar + arama + ek filtre (sayfalama hariç) */
   filtreli() {
     const a = this.arama.trim().toLocaleLowerCase("tr-TR");
-    return Veri.cihazlar.filter((c) => labKapsami(c)
+    const liste = Veri.cihazlar.filter((c) => labKapsami(c)
       && (!a || [c.ad, c.ip, c.hostname, c.etiket, satirKimligi(c)].some((x) => (x || "").toLocaleLowerCase("tr-TR").includes(a)))
       && (!this.yalnizSecili || Secim.kume.has(c.id))
       && (!this.ayar.ekFiltre || this.ayar.ekFiltre(c)));
+    return this.ayar.sirala ? this.ayar.sirala(liste) : liste;
   }
 
   gorunen() {
@@ -7148,7 +8013,13 @@ const IS_ADLARI = {
   sinif_ekran_kilitle: "Öğrenci ekranlarını kilitleme", sinif_ekran_ac: "Ekran kilitlerini açma",
   sinif_duyuru: "Sınıf duyurusu gönderme", sinif_internet_kisitla: "İnternet erişimini kısıtlama",
   sinif_internet_ac: "İnternet erişimini açma", sinif_masaustu_url: "Masaüstüne web kısayolu dağıtma",
+  sinif_ses_sessiz: "Öğrenci bilgisayarlarını sessize alma", sinif_ses_kis: "Öğrenci sesini kısma",
+  sinif_ses_geri: "Sesi eski haline getirme",
+  sinif_eklenti_kur: "Tarayıcı kısıt eklentisini kurma/güncelleme",
+  sinif_eklenti_kaldir: "Tarayıcı kısıt eklentisini kaldırma",
+  sinif_eklenti_durum: "Tarayıcı eklenti durumunu denetleme",
   sinif_masaustu_dosya: "Masaüstüne ders materyali dağıtma",
+  sinif_sinav_baslat: "Sınavı başlatma ve öğrenci ekranlarına açma",
   ssh_komut: "SSH bash komutu çalıştırma", hosts_ekle: "/etc/hosts adres kaydı dağıtma",
 };
 const HEDEF_ROZETI = { basarili: ["✓", "iyi"], basarisiz: ["✗", "kotu"], atlandi: ["→", "notr"] };
@@ -7380,6 +8251,14 @@ function pcKutucugu(c, { secili = false, pasif = false, ek = null } = {}) {
   if (g && g.uyku_kapali) rozetler.append(el("span", { class: "mini iyi", title: "Uyku kapalı: boşta uykuya geçmez" }, ikon("ay", "ikon mini-ikon"), "uyku yok"));
   else if (g && g.uyku_kapali === false) rozetler.append(el("span", { class: "mini orta", title: "Uyku açık: boşta uykuya geçip erişilemez olabilir (M2-S4)" }, ikon("ay", "ikon mini-ikon"), "uyku açık"));
   if (g && g.planlar && g.planlar.length) rozetler.append(el("span", { class: "mini", title: g.planlar.map((p) => p.etiket).join(" · ") }, ikon("saat", "ikon mini-ikon"), String(g.planlar.length)));
+  const ses = c.ses_durumu;
+  if (ses && ses.eylem === "sessiz") rozetler.append(el("span", { class: "mini orta", title: "Ses öğretmen tarafından kapatıldı", metin: "🔇 Sessiz" }));
+  else if (ses && ses.eylem === "kis") rozetler.append(el("span", { class: "mini orta", title: `Ses düzeyi %${ses.seviye ?? 20}`, metin: `🔉 %${ses.seviye ?? 20}` }));
+  const net = c.internet_durumu;
+  if (net && net.kip && net.kip !== "acik") {
+    const netEtiket = net.kip === "beyaz_liste" ? "🔒 Sınav/Beyaz Liste" : `🌐 Kısıtlı`;
+    rozetler.append(el("span", { class: "mini orta", title: `İnternet: ${net.profil || net.kip}`, metin: netEtiket }));
+  }
   if (c.yinelenen_kimlik) rozetler.append(el("span", { class: "mini kotu", metin: "klon kimlik!" }));
 
   const ekranGorseli = pcEkrani(d);
@@ -7540,6 +8419,755 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 </script>
+<script>/* ==== harita.js ==== */
+/* M1-S1 Sınıf Haritası: sürükle-bırak masa yerleşimi, dikdörtgen seçim ve harita sıralaması. */
+"use strict";
+
+function haritaSirala(cihazlar) {
+  return [...cihazlar].sort((a, b) => {
+    const aVar = a.harita_x != null && a.harita_y != null;
+    const bVar = b.harita_x != null && b.harita_y != null;
+    if (aVar && !bVar) return -1;
+    if (!aVar && bVar) return 1;
+    if (aVar && bVar) {
+      const satirA = Math.round(Number(a.harita_y) / 40);
+      const satirB = Math.round(Number(b.harita_y) / 40);
+      if (satirA !== satirB) return satirA - satirB;
+      const farkX = Number(a.harita_x) - Number(b.harita_x);
+      if (Math.abs(farkX) > 8) return farkX;
+    }
+    return String(a.ad || "").localeCompare(String(b.ad || ""), "tr", { numeric: true });
+  });
+}
+
+const HARITA_OGE_TANIM = {
+  tahta: { ikon: "📺", ad: "Akıllı Tahta" },
+  ogretmen_masasi: { ikon: "🧑‍🏫", ad: "Öğretmen Masası" },
+  kapi: { ikon: "🚪", ad: "Kapı" },
+};
+
+const SinifHaritasi = {
+  kap: null,
+  duzenler: {},
+  yuklendi: false,
+  yukleniyor: false,
+  duzenlemeModu: false,
+  genislik: 960,
+  yukseklik: 540,
+  izgara: 20,
+  geciciKonumlar: {},
+  geciciOgeler: [],
+
+  kur(kap) {
+    this.kap = kap;
+    Veri.dinleyiciler.add(() => this.ciz());
+    Secim.dinleyiciler.add(() => this.ciz());
+  },
+
+  aktifLab() {
+    if (Secim.lab) return Secim.lab;
+    const labler = Veri.labler();
+    return labler.length ? labler[0] : "Laboratuvar";
+  },
+
+  async yukle(zorla = false) {
+    if (this.yukleniyor || (this.yuklendi && !zorla)) return;
+    this.yukleniyor = true;
+    try {
+      const y = await api("/api/harita");
+      this.duzenler = (y && y.duzenler) || {};
+      this.yuklendi = true;
+    } catch (_) {
+      this.duzenler = this.duzenler || {};
+    } finally {
+      this.yukleniyor = false;
+      this.ciz();
+    }
+  },
+
+  _izgarayaYap(deger, min, max) {
+    const adim = this.izgara || 20;
+    const yuvarlanmis = Math.round(deger / adim) * adim;
+    return Math.max(min, Math.min(max, yuvarlanmis));
+  },
+
+  _labCihazlari() {
+    const lab = this.aktifLab();
+    return Veri.cihazlar.filter((c) => !Secim.lab ? (c.laboratuvar === lab || Veri.labler().length <= 1) : c.laboratuvar === Secim.lab);
+  },
+
+  _gerekenYukseklik(satirSayisi, taban = 540) {
+    const adim = this.izgara || 20;
+    const gereken = Math.max(taban, 110 + satirSayisi * 104 + 20);
+    return Math.ceil(gereken / adim) * adim;
+  },
+
+  _varsayilanKonumlar(cihazlar) {
+    const sutunSayisi = Math.max(3, Math.min(6, Math.ceil(Math.sqrt(cihazlar.length))));
+    const satirSayisi = Math.ceil(cihazlar.length / sutunSayisi);
+    this.yukseklik = Math.max(this.yukseklik, this._gerekenYukseklik(satirSayisi));
+    const boslukX = 136;
+    const boslukY = 104;
+    const sonuc = {};
+    cihazlar.forEach((c, i) => {
+      if (c.harita_x != null && c.harita_y != null) {
+        sonuc[c.id] = { x: Number(c.harita_x), y: Number(c.harita_y) };
+      } else {
+        const sutun = i % sutunSayisi;
+        const satir = Math.floor(i / sutunSayisi);
+        sonuc[c.id] = {
+          x: this._izgarayaYap(40 + sutun * boslukX, 20, this.genislik - 110),
+          y: this._izgarayaYap(110 + satir * boslukY, 20, this.yukseklik - 90),
+        };
+      }
+    });
+    return sonuc;
+  },
+
+  duzenlemeyeBasla() {
+    const lab = this.aktifLab();
+    const duzen = this.duzenler[lab] || {};
+    this.genislik = duzen.genislik || 960;
+    this.yukseklik = duzen.yukseklik || 540;
+    this.izgara = duzen.izgara || 20;
+    const cihazlar = this._labCihazlari();
+    this.geciciKonumlar = this._varsayilanKonumlar(cihazlar);
+    this.geciciOgeler = Array.isArray(duzen.ogeler) && duzen.ogeler.length
+      ? duzen.ogeler.map((o) => ({ ...o }))
+      : [
+        { id: "tahta_1", tur: "tahta", etiket: "Akıllı Tahta", x: 380, y: 20 },
+        { id: "ogretmen_1", tur: "ogretmen_masasi", etiket: "Öğretmen Masası", x: 40, y: 20 },
+      ];
+    this.duzenlemeModu = true;
+    this.ciz();
+  },
+
+  duzenlemeyiIptal() {
+    this.duzenlemeModu = false;
+    this.ciz();
+  },
+
+  async duzenlemeyiKaydet() {
+    const lab = this.aktifLab();
+    try {
+      const y = await api("/api/harita", {
+        grup: lab,
+        genislik: this.genislik,
+        yukseklik: this.yukseklik,
+        izgara: this.izgara,
+        ogeler: this.geciciOgeler,
+        konumlar: this.geciciKonumlar,
+      });
+      this.duzenler = y.duzenler || this.duzenler;
+      this.duzenlemeModu = false;
+      await cihazlariYukle();
+      bildir(`“${lab}” sınıf haritası yerleşimi kaydedildi.`);
+      this.ciz();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  },
+
+  sablonUygula(tur) {
+    const cihazlar = [...this._labCihazlari()].sort((a, b) =>
+      String(a.ad || "").localeCompare(String(b.ad || ""), "tr", { numeric: true }));
+    if (!cihazlar.length) return;
+    const konumlar = {};
+    const basY = 110;
+    if (tur === "u_duzeni") {
+      const n = cihazlar.length;
+      const solSayi = Math.ceil(n / 3);
+      const altSayi = Math.ceil((n - solSayi) / 2);
+      const sagSayi = Math.max(0, n - solSayi - altSayi);
+      const maxDikey = Math.max(solSayi, sagSayi, 2);
+      this.yukseklik = Math.max(540, this._gerekenYukseklik(maxDikey + 1));
+      const aralikY = Math.max(82, Math.floor((this.yukseklik - 190) / Math.max(1, maxDikey)));
+      let idx = 0;
+      for (let i = 0; i < solSayi && idx < n; i++, idx++) {
+        konumlar[cihazlar[idx].id] = { x: 40, y: this._izgarayaYap(basY + i * aralikY, 20, this.yukseklik - 90) };
+      }
+      const altY = this._izgarayaYap(basY + (maxDikey - 1) * aralikY + 90, 20, this.yukseklik - 90);
+      const altAralik = Math.max(110, Math.floor((this.genislik - 260) / Math.max(1, altSayi)));
+      for (let i = 0; i < altSayi && idx < n; i++, idx++) {
+        konumlar[cihazlar[idx].id] = { x: this._izgarayaYap(170 + i * altAralik, 20, this.genislik - 110), y: altY };
+      }
+      for (let i = sagSayi - 1; i >= 0 && idx < n; i--, idx++) {
+        konumlar[cihazlar[idx].id] = { x: this._izgarayaYap(this.genislik - 140, 20, this.genislik - 110), y: this._izgarayaYap(basY + i * aralikY, 20, this.yukseklik - 90) };
+      }
+    } else {
+      const sutun = tur === "ikili" ? 4 : tur === "uclu" ? 6 : 8;
+      const satirSayisi = Math.ceil(cihazlar.length / sutun);
+      this.yukseklik = Math.max(540, this._gerekenYukseklik(satirSayisi));
+      const grupBoyu = tur === "ikili" ? 2 : tur === "uclu" ? 3 : 4;
+      const koridor = 40;
+      cihazlar.forEach((c, i) => {
+        const s = i % sutun;
+        const r = Math.floor(i / sutun);
+        const blok = Math.floor(s / grupBoyu);
+        const x = 40 + s * 112 + blok * koridor;
+        const y = basY + r * 102;
+        konumlar[c.id] = {
+          x: this._izgarayaYap(x, 20, this.genislik - 110),
+          y: this._izgarayaYap(y, 20, this.yukseklik - 90),
+        };
+      });
+    }
+    this.geciciKonumlar = konumlar;
+    if (!this.geciciOgeler.length) {
+      this.geciciOgeler = [
+        { id: "tahta_1", tur: "tahta", etiket: "Akıllı Tahta", x: 380, y: 20 },
+        { id: "ogretmen_1", tur: "ogretmen_masasi", etiket: "Öğretmen Masası", x: 40, y: 20 },
+      ];
+    }
+    this.ciz();
+  },
+
+  ogeEkle(tur) {
+    const tanim = HARITA_OGE_TANIM[tur] || { ikon: "📌", ad: "Öğe" };
+    this.geciciOgeler.push({
+      id: `${tur}_${Date.now().toString(36)}`,
+      tur,
+      etiket: tanim.ad,
+      x: 220 + (this.geciciOgeler.length * 20) % 240,
+      y: 20,
+    });
+    this.ciz();
+  },
+
+  ciz() {
+    if (!this.kap || !this.kap.isConnected || this.kap.hidden) return;
+    if (!this.yuklendi && !this.yukleniyor) {
+      this.yukle();
+    }
+
+    const lab = this.aktifLab();
+    const cihazlar = this._labCihazlari();
+    const duzen = this.duzenler[lab] || {};
+    const ogeler = this.duzenlemeModu
+      ? this.geciciOgeler
+      : (Array.isArray(duzen.ogeler) ? duzen.ogeler : []);
+    const konumlar = this.duzenlemeModu
+      ? this.geciciKonumlar
+      : this._varsayilanKonumlar(cihazlar);
+
+    const aracCubugu = el("div", { class: "harita-arac-cubugu" },
+      el("span", { class: "ipucu", metin: `Laboratuvar: ${lab} (${cihazlar.length} bilgisayar)` }),
+      el("span", { class: "bosluk" }));
+
+    if (!this.duzenlemeModu) {
+      aracCubugu.append(
+        el("span", { class: "ipucu", metin: "İpucu: Seçmek için tıklayın veya boş alanda sürükleyerek alan seçin." }),
+        dugme("✏️ Yerleşimi Düzenle", "M1-S1-B28", () => this.duzenlemeyeBasla(), "ikincil kucuk")
+      );
+    } else {
+      aracCubugu.append(
+        el("span", { class: "ipucu", metin: "Şablon:" }),
+        dugme("U-Düzeni", "M1-S1-B29", () => this.sablonUygula("u_duzeni"), "ikincil kucuk"),
+        dugme("2'li Sıra", "M1-S1-B30", () => this.sablonUygula("ikili"), "ikincil kucuk"),
+        dugme("3'lü Sıra", "M1-S1-B31", () => this.sablonUygula("uclu"), "ikincil kucuk"),
+        dugme("+ Öğretmen Masası", "M1-S1-B32", () => this.ogeEkle("ogretmen_masasi"), "ikincil kucuk"),
+        dugme("+ Tahta", "M1-S1-B33", () => this.ogeEkle("tahta"), "ikincil kucuk"),
+        dugme("+ Kapı", "M1-S1-B34", () => this.ogeEkle("kapi"), "ikincil kucuk"),
+        dugme("💾 Yerleşimi Kaydet", "M1-S1-B35", () => this.duzenlemeyiKaydet(), "birincil kucuk"),
+        dugme("Vazgeç", "M1-S1-B36", () => this.duzenlemeyiIptal(), "ikincil kucuk")
+      );
+    }
+
+    const genislik = duzen.genislik || this.genislik;
+    const maxY = Math.max(0, ...Object.values(konumlar).map((p) => Number(p && p.y) || 0));
+    const yukseklik = Math.max(duzen.yukseklik || this.yukseklik, this.yukseklik, maxY + 110);
+    const tuval = el("div", {
+      class: `sinif-harita-tuval${this.duzenlemeModu ? " duzenleme-kipi" : ""}`,
+      role: "region",
+      "aria-label": `${lab} sınıf haritası`,
+    });
+    tuval.style.width = `${genislik}px`;
+    tuval.style.height = `${yukseklik}px`;
+
+    // Oda referans nesneleri
+    for (const oge of ogeler) {
+      const tanim = HARITA_OGE_TANIM[oge.tur] || { ikon: "📌", ad: oge.etiket || "Öğe" };
+      const kutu = el("div", {
+        class: `harita-oge tur-${oge.tur}`,
+        title: this.duzenlemeModu ? "Konumlandırmak için sürükleyin" : (oge.etiket || tanim.ad),
+      },
+      el("span", { class: "harita-oge-ikon", metin: tanim.ikon }),
+      el("span", { class: "harita-oge-etiket", metin: oge.etiket || tanim.ad }));
+      kutu.style.left = `${oge.x}px`;
+      kutu.style.top = `${oge.y}px`;
+      if (this.duzenlemeModu) {
+        const silBtn = el("button", {
+          type: "button",
+          class: "harita-oge-sil",
+          title: "Öğeyi kaldır",
+          metin: "×",
+          onclick: (ev) => {
+            ev.stopPropagation();
+            this.geciciOgeler = this.geciciOgeler.filter((x) => x.id !== oge.id);
+            this.ciz();
+          },
+        });
+        kutu.append(silBtn);
+        this._surukleBagla(kutu, tuval, (nx, ny) => {
+          oge.x = nx;
+          oge.y = ny;
+        }, genislik - 120, yukseklik - 44);
+      }
+      tuval.append(kutu);
+    }
+
+    // PC simgeleri
+    const kartElemanlari = [];
+    for (const c of cihazlar) {
+      const d = pcDurumu(c);
+      const pos = konumlar[c.id] || { x: 40, y: 120 };
+      const secili = Secim.kume.has(c.id);
+      const kart = el("div", {
+        class: `harita-pc ton-${d.ton}${secili ? " secili" : ""}${c.korunan ? " korunan" : ""}`,
+        "data-cihaz-id": c.id,
+        title: `${c.ad} (${c.ip}) — ${d.ad}`,
+      });
+      kart.style.left = `${pos.x}px`;
+      kart.style.top = `${pos.y}px`;
+
+      const rozetSatiri = el("div", { class: "harita-pc-rozetler" });
+      if (c.ses_durumu && c.ses_durumu.eylem && c.ses_durumu.eylem !== "geri") {
+        rozetSatiri.append(el("span", { class: "mini orta", metin: c.ses_durumu.eylem === "sessiz" ? "🔇" : `🔉%${c.ses_durumu.seviye ?? 20}` }));
+      }
+      if (c.internet_durumu && c.internet_durumu.kip && c.internet_durumu.kip !== "acik") {
+        rozetSatiri.append(el("span", { class: "mini orta", metin: c.internet_durumu.kip === "beyaz_liste" ? "🔒" : "🌐" }));
+      }
+
+      const bilgiBtn = el("button", {
+        type: "button",
+        class: "harita-pc-bilgi",
+        title: `${c.ad} ayrıntıları`,
+        metin: "ⓘ",
+        onclick: (ev) => {
+          ev.stopPropagation();
+          if (!this.duzenlemeModu) cihazOzetPenceresi(c);
+        },
+      });
+
+      kart.append(
+        bilgiBtn,
+        pcEkrani(d),
+        el("strong", { class: "harita-pc-ad", metin: c.ad }),
+        el("span", { class: "harita-pc-alt mono", metin: c.ip }),
+        rozetSatiri
+      );
+
+      if (this.duzenlemeModu) {
+        this._surukleBagla(kart, tuval, (nx, ny) => {
+          this.geciciKonumlar[c.id] = { x: nx, y: ny };
+        }, genislik - 98, yukseklik - 92);
+      } else {
+        kart.addEventListener("click", (ev) => {
+          if (c.korunan || ev.target.closest("button")) return;
+          Secim.sec(c.id, !Secim.kume.has(c.id));
+          Secim.bildir();
+        });
+        kart.addEventListener("dblclick", (ev) => {
+          if (!ev.target.closest("button")) cihazOzetPenceresi(c);
+        });
+      }
+
+      kartElemanlari.push({ cihaz: c, kart });
+      tuval.append(kart);
+    }
+
+    if (!this.duzenlemeModu) {
+      this._alanSecimBagla(tuval, kartElemanlari);
+    }
+
+    const sarici = el("div", { class: "sinif-harita-sarici" }, tuval);
+    this.kap.replaceChildren(aracCubugu, sarici);
+  },
+
+  _surukleBagla(eleman, tuval, onBitis, maxX, maxY) {
+    eleman.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || ev.target.closest("button")) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const tuvalKutu = tuval.getBoundingClientRect();
+      const elKutu = eleman.getBoundingClientRect();
+      const farkX = ev.clientX - elKutu.left;
+      const farkY = ev.clientY - elKutu.top;
+      eleman.classList.add("surukleniyor");
+      eleman.setPointerCapture(ev.pointerId);
+
+      const hareket = (h) => {
+        const hamX = h.clientX - tuvalKutu.left - farkX;
+        const hamY = h.clientY - tuvalKutu.top - farkY;
+        const nx = this._izgarayaYap(hamX, 8, Math.max(8, maxX));
+        const ny = this._izgarayaYap(hamY, 8, Math.max(8, maxY));
+        eleman.style.left = `${nx}px`;
+        eleman.style.top = `${ny}px`;
+      };
+
+      const bitis = (b) => {
+        eleman.classList.remove("surukleniyor");
+        eleman.removeEventListener("pointermove", hareket);
+        eleman.removeEventListener("pointerup", bitis);
+        eleman.removeEventListener("pointercancel", bitis);
+        const nx = parseFloat(eleman.style.left) || 0;
+        const ny = parseFloat(eleman.style.top) || 0;
+        onBitis(nx, ny);
+      };
+
+      eleman.addEventListener("pointermove", hareket);
+      eleman.addEventListener("pointerup", bitis);
+      eleman.addEventListener("pointercancel", bitis);
+    });
+  },
+
+  _alanSecimBagla(tuval, kartElemanlari) {
+    tuval.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || ev.target !== tuval) return;
+      ev.preventDefault();
+      const tuvalKutu = tuval.getBoundingClientRect();
+      const basX = ev.clientX - tuvalKutu.left;
+      const basY = ev.clientY - tuvalKutu.top;
+      const kutu = el("div", { class: "harita-secim-kutu" });
+      kutu.style.left = `${basX}px`;
+      kutu.style.top = `${basY}px`;
+      kutu.style.width = "0px";
+      kutu.style.height = "0px";
+      tuval.append(kutu);
+      tuval.setPointerCapture(ev.pointerId);
+
+      let sonX = basX;
+      let sonY = basY;
+      const hareket = (h) => {
+        sonX = Math.max(0, Math.min(tuvalKutu.width, h.clientX - tuvalKutu.left));
+        sonY = Math.max(0, Math.min(tuvalKutu.height, h.clientY - tuvalKutu.top));
+        const x = Math.min(basX, sonX);
+        const y = Math.min(basY, sonY);
+        const w = Math.abs(sonX - basX);
+        const hh = Math.abs(sonY - basY);
+        kutu.style.left = `${x}px`;
+        kutu.style.top = `${y}px`;
+        kutu.style.width = `${w}px`;
+        kutu.style.height = `${hh}px`;
+      };
+
+      const bitis = (b) => {
+        tuval.removeEventListener("pointermove", hareket);
+        tuval.removeEventListener("pointerup", bitis);
+        tuval.removeEventListener("pointercancel", bitis);
+        const x1 = Math.min(basX, sonX);
+        const y1 = Math.min(basY, sonY);
+        const x2 = Math.max(basX, sonX);
+        const y2 = Math.max(basY, sonY);
+        kutu.remove();
+        if (x2 - x1 < 8 && y2 - y1 < 8) return;
+        for (const { cihaz, kart } of kartElemanlari) {
+          if (cihaz.korunan) continue;
+          const kx = parseFloat(kart.style.left) || 0;
+          const ky = parseFloat(kart.style.top) || 0;
+          const kw = kart.offsetWidth || 92;
+          const kh = kart.offsetHeight || 86;
+          if (kx < x2 && kx + kw > x1 && ky < y2 && ky + kh > y1) {
+            Secim.sec(cihaz.id, true);
+          }
+        }
+        Secim.bildir();
+      };
+
+      tuval.addEventListener("pointermove", hareket);
+      tuval.addEventListener("pointerup", bitis);
+      tuval.addEventListener("pointercancel", bitis);
+    });
+  },
+};
+</script>
+<script>/* ==== internet.js ==== */
+/* M1-S1 İnternet Kısıtı & Tarayıcı Eklentisi Yönetim Penceresi (Chromium & Firefox). */
+"use strict";
+
+const InternetKisitPanel = {
+  katalog: null,
+  kuruldu: false,
+  seciliProfilAdi: "",
+
+  kur() {
+    if (this.kuruldu) return;
+    const dlg = $("#internet-penceresi");
+    if (!dlg) return;
+    this.kuruldu = true;
+
+    const sekmeKisit = $("#inet-sekme-kisit");
+    const sekmeEklenti = $("#inet-sekme-eklenti");
+    const panelKisit = $("#inet-panel-kisit");
+    const panelEklenti = $("#inet-panel-eklenti");
+
+    const sekmeSec = (eklentiMi) => {
+      if (sekmeKisit) {
+        sekmeKisit.classList.toggle("aktif", !eklentiMi);
+        sekmeKisit.setAttribute("aria-selected", String(!eklentiMi));
+      }
+      if (sekmeEklenti) {
+        sekmeEklenti.classList.toggle("aktif", eklentiMi);
+        sekmeEklenti.setAttribute("aria-selected", String(eklentiMi));
+      }
+      if (panelKisit) panelKisit.hidden = eklentiMi;
+      if (panelEklenti) panelEklenti.hidden = !eklentiMi;
+    };
+
+    sekmeKisit?.addEventListener("click", () => sekmeSec(false));
+    sekmeEklenti?.addEventListener("click", () => sekmeSec(true));
+
+    $("#inet-kip")?.addEventListener("change", () => this._kipGorunumuGuncelle());
+
+    $("#inet-btn-kaydet")?.addEventListener("click", async () => {
+      try {
+        const veri = this._formOku();
+        await api("/api/internet/ayarlar", {
+          ek_engelli: veri.ek_engelli,
+          ek_izinli: veri.ek_izinli,
+          son_kip: veri.kip,
+          son_kategoriler: veri.kategoriler,
+          gizli_sekme_engelle: veri.gizli_sekme_engelle,
+        });
+        bildir("Özel site listeleri ve varsayılan kısıt seçimleri kaydedildi.");
+      } catch (hata) {
+        bildir(hata.message, true);
+      }
+    });
+
+    $("#inet-btn-uygula")?.addEventListener("click", async () => {
+      const veri = this._formOku();
+      if (veri.kip === "acik") {
+        return this._serbestBirak(dlg);
+      }
+      const katAdlari = veri.kategoriler.map((k) => (this.katalog?.kategoriler?.[k]?.ad) || k);
+      const aciklama = veri.kip === "beyaz_liste"
+        ? "Yalnız yerel laboratuvar ağı, öğrenci portalı ve izinli alan adları açık kalır; diğer tüm siteler tarayıcı eklentisi/politikasıyla engellenir."
+        : `Seçili kategoriler (${katAdlari.length ? katAdlari.join(", ") : "Yalnız özel liste"}) ve özel engelli siteler tarayıcılarda kapatılır.`;
+
+      const hedefler = await onayIste({
+        islem: "sinif",
+        cihazlar: Secim.liste(),
+        baslik: `İnternet Kısıtı Uygula — ${veri.profil_adi}`,
+        aciklama,
+      });
+      if (!hedefler) return;
+      if (dlg.open) dlg.close();
+      await isBaslat("/api/internet/uygula", { cihazlar: hedefler, ...veri });
+      this._ustDugmeGuncelle(true);
+    });
+
+    $("#inet-btn-serbest")?.addEventListener("click", () => this._serbestBirak(dlg));
+
+    $("#inet-eklenti-kur")?.addEventListener("click", () =>
+      this._eklentiIsi("kur", "Öğrenci tarayıcılarına kısıt eklentisi kur",
+        "Chromium (.crx / politika) ve Firefox-ESR (.xpi / politika) için Lab Kaptanı İnternet Kısıtı eklentisi SSH ile kurulur/güncellenir."));
+
+    $("#inet-eklenti-durum")?.addEventListener("click", () =>
+      this._eklentiIsi("durum", "Tarayıcı eklentisi durumunu denetle",
+        "Seçili bilgisayarlarda kurulu tarayıcılar ve eklenti durumu salt okunur denetlenir."));
+
+    $("#inet-eklenti-kaldir")?.addEventListener("click", () =>
+      this._eklentiIsi("kaldir", "Tarayıcı eklentisini kaldır",
+        "Seçili bilgisayarlardan Lab Kaptanı tarayıcı eklentisi ve tüm internet kısıtı politikaları kaldırılır.", true));
+
+    $("#inet-amo-dosya")?.addEventListener("change", async (ev) => {
+      const dosya = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      if (!dosya) return;
+      try {
+        const y = await apiDosya("/api/internet/firefox-amo", dosya);
+        bildir(`Firefox AMO .xpi paketi yüklendi (${y.gecko_id} · ${y.imzali ? "İmzalı" : "İmzasız"}).`);
+        await this._katalogYukle();
+      } catch (hata) {
+        bildir(hata.message, true);
+      }
+    });
+
+    $("#inet-amo-sil")?.addEventListener("click", async () => {
+      try {
+        await api("/api/internet/firefox-amo", null, "DELETE");
+        bildir("AMO .xpi paketi kaldırıldı; yerel Firefox-ESR paketi kullanılacak.");
+        await this._katalogYukle();
+      } catch (hata) {
+        bildir(hata.message, true);
+      }
+    });
+  },
+
+  async ac() {
+    this.kur();
+    const dlg = $("#internet-penceresi");
+    if (!dlg) return;
+    await this._katalogYukle();
+    dlg.showModal();
+  },
+
+  async _serbestBirak(dlg) {
+    const hedefler = await onayIste({
+      islem: "sinif",
+      cihazlar: Secim.liste(),
+      baslik: "İnternet erişimini serbest bırak",
+      aciklama: "Seçili bilgisayarlarda tüm kategori/site kısıtlamaları kaldırılır ve tarayıcı erişimi açılır.",
+    });
+    if (!hedefler) return;
+    if (dlg && dlg.open) dlg.close();
+    await isBaslat("/api/internet/uygula", {
+      cihazlar: hedefler,
+      kip: "acik",
+      profil_adi: "Serbest",
+      kategoriler: [],
+      ek_engelli: [],
+      ek_izinli: [],
+      gizli_sekme_engelle: false,
+      sinav_modu: false,
+      ayarlari_kaydet: false,
+    });
+    this._ustDugmeGuncelle(false);
+  },
+
+  async _eklentiIsi(eylem, baslik, aciklama, yikici = false) {
+    const hedefler = await onayIste({
+      islem: "sinif",
+      cihazlar: Secim.liste(),
+      baslik,
+      aciklama,
+      yikici,
+    });
+    if (!hedefler) return;
+    const dlg = $("#internet-penceresi");
+    if (dlg && dlg.open) dlg.close();
+    await isBaslat("/api/internet/eklenti", { cihazlar: hedefler, eylem });
+  },
+
+  async _katalogYukle() {
+    try {
+      this.katalog = await api("/api/internet/katalog");
+      this._ciz();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  },
+
+  _ciz() {
+    if (!this.katalog) return;
+    const { kategoriler, profiller, ayarlar, eklenti } = this.katalog;
+
+    // 1. Hazır profiller
+    const profKap = $("#inet-profiller");
+    if (profKap) {
+      profKap.replaceChildren(...Object.entries(profiller).map(([pid, p]) => el("button", {
+        type: "button",
+        class: "ikincil kucuk inet-profil-cip",
+        title: p.aciklama,
+        metin: p.ad,
+        onclick: () => this._profilSec(pid, p),
+      })));
+    }
+
+    // 2. Kategoriler
+    const katKap = $("#inet-kategoriler");
+    const seciliKat = new Set(ayarlar.son_kategoriler || []);
+    if (katKap) {
+      katKap.replaceChildren(...Object.entries(kategoriler).map(([kid, k]) => {
+        const kutu = el("input", {
+          type: "checkbox",
+          class: "inet-kat-kutu",
+          value: kid,
+          checked: seciliKat.has(kid),
+        });
+        const ornekler = (k.alanlar || []).slice(0, 4).join(", ");
+        return el("label", { class: "inet-kategori-kart" },
+          kutu,
+          el("div", { class: "inet-kat-metin" },
+            el("strong", { metin: `${k.ikon} ${k.ad}` }),
+            el("span", { class: "ipucu", metin: `${ornekler}… (${(k.alanlar || []).length} alan)` })
+          )
+        );
+      }));
+    }
+
+    const kipEl = $("#inet-kip");
+    if (kipEl) kipEl.value = ayarlar.son_kip || "kara_liste";
+    const gizliEl = $("#inet-gizli-engelle");
+    if (gizliEl) gizliEl.checked = Boolean(ayarlar.gizli_sekme_engelle ?? true);
+    const engEl = $("#inet-ek-engelli");
+    if (engEl) engEl.value = (ayarlar.ek_engelli || []).join("\n");
+    const izinEl = $("#inet-ek-izinli");
+    if (izinEl) izinEl.value = (ayarlar.ek_izinli || []).join("\n");
+
+    // 3. Eklenti kimlik özeti
+    const bilgiEl = $("#inet-eklenti-bilgi");
+    if (bilgiEl && eklenti) {
+      const ffYontem = eklenti.firefox_imzali
+        ? "AMO İmzalı .xpi (tüm Firefox sürümleri)"
+        : "Yerel Firefox-ESR AutoConfig + policies.json (internetsiz)";
+      bilgiEl.replaceChildren(
+        el("dt", { metin: "Eklenti Sürümü" }), el("dd", { metin: `v${eklenti.surum}` }),
+        el("dt", { metin: "Chromium ID" }), el("dd", { class: "mono", metin: eklenti.chromium_ext_id }),
+        el("dt", { metin: "Firefox ID" }), el("dd", { class: "mono", metin: eklenti.firefox_gecko_id }),
+        el("dt", { metin: "Firefox Dağıtımı" }), el("dd", { metin: ffYontem })
+      );
+    }
+    const amoSil = $("#inet-amo-sil");
+    if (amoSil && eklenti) amoSil.hidden = !eklenti.firefox_imzali;
+
+    this._kipGorunumuGuncelle();
+  },
+
+  _profilSec(pid, p) {
+    this.seciliProfilAdi = p.ad;
+    const kipEl = $("#inet-kip");
+    if (kipEl) kipEl.value = p.kip;
+    const gizliEl = $("#inet-gizli-engelle");
+    if (gizliEl) gizliEl.checked = Boolean(p.gizli_sekme_engelle);
+    const set = new Set(p.kategoriler || []);
+    for (const cb of $$(".inet-kat-kutu")) cb.checked = set.has(cb.value);
+    if (Array.isArray(p.izinli_alanlar) && p.izinli_alanlar.length) {
+      const izinEl = $("#inet-ek-izinli");
+      if (izinEl) izinEl.value = p.izinli_alanlar.join("\n");
+    }
+    this._kipGorunumuGuncelle();
+    bildir(`Profil seçildi: ${p.ad}`);
+  },
+
+  _kipGorunumuGuncelle() {
+    const kip = $("#inet-kip")?.value || "kara_liste";
+    const katBolum = $("#inet-kategoriler-bolum");
+    const beyazNot = $("#inet-beyaz-not");
+    if (katBolum) katBolum.hidden = kip !== "kara_liste";
+    if (beyazNot) beyazNot.hidden = kip !== "beyaz_liste";
+  },
+
+  _satirListesi(metin) {
+    return String(metin || "")
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  },
+
+  _formOku() {
+    const kip = $("#inet-kip")?.value || "kara_liste";
+    const kategoriler = $$(".inet-kat-kutu").filter((c) => c.checked).map((c) => c.value);
+    const ek_engelli = this._satirListesi($("#inet-ek-engelli")?.value);
+    const ek_izinli = this._satirListesi($("#inet-ek-izinli")?.value);
+    const gizli_sekme_engelle = Boolean($("#inet-gizli-engelle")?.checked);
+    const sinav_modu = this.seciliProfilAdi.includes("Sınav");
+    const profil_adi = this.seciliProfilAdi || (
+      kip === "acik" ? "Serbest" : (kip === "beyaz_liste" ? "Beyaz Liste" : `Özel (${kategoriler.length} kategori)`)
+    );
+    return { kip, profil_adi, kategoriler, ek_engelli, ek_izinli, gizli_sekme_engelle, sinav_modu };
+  },
+
+  _ustDugmeGuncelle(kisitli) {
+    const btn = $("#m1s1-internet");
+    if (btn) btn.dataset.kisitli = kisitli ? "1" : "0";
+    if (typeof yanDurumGuncelle === "function") yanDurumGuncelle(Uyg.ekranKilitli, kisitli);
+    const baslikEl = $("#m1s1-internet-baslik");
+    if (baslikEl) baslikEl.textContent = kisitli ? "İnterneti Yönet (Kısıtlı)" : "İnterneti Kısıtla";
+  },
+};
+</script>
 <script>/* ==== envanter.js ==== */
 /* M1 Envanter: S1 Bilgisayarlar, S2 SSH ve Hesap Hazırlığı, S3 Ağda Bul (S4 Veyon: veyon.js). */
 "use strict";
@@ -7599,18 +9227,34 @@ const m1s1 = {
   filtre: "",
   veyonFiltre: "",
   pcFiltre: "",
+  siralama: "ad",
+  aktifKip: "kutucuk",
   filtreDugumleri: [],
   kur() {
     this.filtreDugumleri = [...$("#m1s1-filtreler").children];
     const vf = $("#m1s1-veyon-filtre");
     vf.replaceChildren(...VEYON_FILTRELERI.map(([d, a]) => el("option", { value: d, metin: a })));
     vf.addEventListener("change", () => { this.veyonFiltre = vf.value; this.tablo.sayfaNo = 0; this.tablo.ciz(); Secim.bildir(); });
+    const sr = $("#m1s1-siralama");
+    try { this.siralama = localStorage.getItem("psy-m1s1-sira") || "ad"; } catch (_) { this.siralama = "ad"; }
+    if (sr) {
+      sr.value = this.siralama;
+      sr.addEventListener("change", () => {
+        this.siralama = sr.value;
+        try { localStorage.setItem("psy-m1s1-sira", this.siralama); } catch (_) {}
+        this.tablo.sayfaNo = 0;
+        this.tablo.ciz();
+      });
+    }
+    const kayitliKip = this.kipOku();
+    this.aktifKip = kayitliKip;
     this.tablo = new CihazTablosu($("#m1s1-tablo"), {
       islem: "durum",
       ekFiltre: (c) => durumFiltresi(c, this.filtre) && veyonFiltresi(c, this.veyonFiltre)
         && (!this.pcFiltre || pcDurumu(c).kod === this.pcFiltre),
+      sirala: (liste) => (this.siralama === "harita" && typeof haritaSirala === "function" ? haritaSirala(liste) : liste),
       ustEk: () => this.filtreDugumleri,
-      kip: this.kipOku(),
+      kip: kayitliKip === "harita" ? "kutucuk" : kayitliKip,
       kutucukEk: (c) => this.kutucukEk(c),
       sutunlar: [
         { baslik: "Bilgisayar", hucre: cihazHucresi },
@@ -7637,11 +9281,15 @@ const m1s1 = {
     $("#m1s1-filtre-temizle").addEventListener("click", () => {
       this.filtre = ""; $("#m1s1-filtre").value = ""; this.veyonFiltre = ""; $("#m1s1-veyon-filtre").value = "";
       this.pcFiltre = "";
+      this.siralama = "ad";
+      if ($("#m1s1-siralama")) $("#m1s1-siralama").value = "ad";
       this.tablo.arama = ""; Secim.lab = ""; Secim.bildir();
     });
+    if (typeof SinifHaritasi !== "undefined") SinifHaritasi.kur($("#m1s1-harita"));
     $("#m1s1-kip-kutucuk").addEventListener("click", () => this.kipSec("kutucuk"));
     $("#m1s1-kip-tablo").addEventListener("click", () => this.kipSec("tablo"));
-    this.kipDugmeleri();
+    if ($("#m1s1-kip-harita")) $("#m1s1-kip-harita").addEventListener("click", () => this.kipSec("harita"));
+    this.kipSec(this.aktifKip);
     $("#m1s1-ekle").addEventListener("click", () => cihazPenceresi(null));
     $("#m1s1-ice").addEventListener("click", iceAktarAc);
     $("#m1s1-durum").addEventListener("click", async () => {
@@ -7680,6 +9328,10 @@ const m1s1 = {
       if (hedefler) isBaslat("/api/sinif/duyuru", { cihazlar: hedefler, baslik: "Öğretmen Duyurusu", mesaj: mesaj.trim() });
     });
     $("#m1s1-internet").addEventListener("click", async () => {
+      if (typeof InternetKisitPanel !== "undefined") {
+        await InternetKisitPanel.ac();
+        return;
+      }
       const btn = $("#m1s1-internet");
       const kisitli = btn.dataset.kisitli === "1";
       const yeniKisitla = !kisitli;
@@ -7687,18 +9339,41 @@ const m1s1 = {
         islem: "sinif", cihazlar: Secim.liste(),
         baslik: yeniKisitla ? "Dış internet erişimini kısıtla" : "Dış internet erişimini aç",
         aciklama: yeniKisitla
-          ? "Öğrenci bilgisayarlarında yerel laboratuvar ağı (ödev portalı ve öğretmen PC) açık kalır; dış internet erişimi kapatılır."
+          ? "Öğrenci bilgisayarlarında yerel laboratuvar ağı açık kalır; dış internet erişimi tarayıcı politikasıyla kapatılır."
           : "Daha önce uygulanan internet kısıtlaması kaldırılır.",
       });
       if (hedefler) {
         await isBaslat("/api/sinif/internet", { cihazlar: hedefler, kisitla: yeniKisitla });
-        btn.dataset.kisitli = yeniKisitla ? "1" : "0";
-        yanDurumGuncelle(Uyg.ekranKilitli, yeniKisitla);
-        const baslikEl = $("#m1s1-internet-baslik");
-        if (baslikEl) baslikEl.textContent = yeniKisitla ? "İnterneti Aç (Kısıtlı)" : "İnterneti Kısıtla";
-        else btn.firstChild.textContent = yeniKisitla ? "İnterneti Aç" : "İnterneti Kısıtla";
       }
     });
+    const hizliSes = $("#m1s1-ses");
+    const sesPencere = $("#ses-penceresi");
+    const sesSeviye = $("#ses-seviye-giris");
+    const sesEtiket = $("#ses-seviye-etiket");
+    if (sesSeviye && sesEtiket) {
+      sesSeviye.addEventListener("input", () => { sesEtiket.textContent = `%${sesSeviye.value}`; });
+    }
+    const sesCalistir = async (eylem, baslik, aciklama) => {
+      const seviye = sesSeviye ? Number(sesSeviye.value) : 20;
+      const hedefler = await onayIste({
+        islem: "sinif", cihazlar: Secim.liste(), baslik, aciklama,
+      });
+      if (hedefler) {
+        if (sesPencere && sesPencere.open) sesPencere.close();
+        await isBaslat("/api/sinif/ses", { cihazlar: hedefler, eylem, seviye });
+      }
+    };
+    if (hizliSes && sesPencere) {
+      hizliSes.addEventListener("click", () => sesPencere.showModal());
+      $("#ses-btn-sessiz")?.addEventListener("click", () =>
+        sesCalistir("sessiz", "Seçili bilgisayarları sessize al", "Öğrenci bilgisayarlarının sesi tamamen kapatılır (önceki ses düzeyi kaydedilir)."));
+      $("#ses-btn-kis")?.addEventListener("click", () => {
+        const s = sesSeviye ? Number(sesSeviye.value) : 20;
+        return sesCalistir("kis", `Sesi %${s} düzeyine kıs`, `Öğrenci bilgisayarlarının ses düzeyi %${s} olarak ayarlanır (önceki ses düzeyi kaydedilir).`);
+      });
+      $("#ses-btn-geri")?.addEventListener("click", () =>
+        sesCalistir("geri", "Sesi eski haline getir", "Bilgisayarların ses düzeyi kısıt öncesi kaydedilen değerine geri döndürülür."));
+    }
     const hizliDosya = $("#m1s1-hizli-dosya");
     if (hizliDosya) hizliDosya.addEventListener("click", () => git("M3-S1"));
     const hizliTemizlik = $("#m1s1-hizli-temizlik");
@@ -7709,14 +9384,26 @@ const m1s1 = {
     try { return localStorage.getItem("psy-m1s1-kip") || "kutucuk"; } catch (_) { return "kutucuk"; }
   },
   kipSec(kip) {
+    this.aktifKip = kip;
     try { localStorage.setItem("psy-m1s1-kip", kip); } catch (_) { /* depolama yok */ }
-    this.tablo.kipAyarla(kip);
+    const haritaMi = kip === "harita";
+    const tabloEl = $("#m1s1-tablo");
+    const haritaEl = $("#m1s1-harita");
+    if (tabloEl) tabloEl.hidden = haritaMi;
+    if (haritaEl) haritaEl.hidden = !haritaMi;
+    if (haritaMi) {
+      if (typeof SinifHaritasi !== "undefined") SinifHaritasi.ciz();
+    } else {
+      this.tablo.kipAyarla(kip);
+    }
     this.kipDugmeleri();
   },
   kipDugmeleri() {
-    const kip = this.tablo.kip;
+    const kip = this.aktifKip || this.tablo.kip;
     $("#m1s1-kip-kutucuk").setAttribute("aria-pressed", String(kip === "kutucuk"));
     $("#m1s1-kip-tablo").setAttribute("aria-pressed", String(kip === "tablo"));
+    const hBtn = $("#m1s1-kip-harita");
+    if (hBtn) hBtn.setAttribute("aria-pressed", String(kip === "harita"));
   },
   kutucukEk(c) {
     const kap = el("div", { class: "pc-eylem" });
@@ -7754,6 +9441,10 @@ const m1s1 = {
   ac() {
     this.kartlar();
     this.tablo.ciz();
+    if (this.aktifKip === "harita" && typeof SinifHaritasi !== "undefined") {
+      SinifHaritasi.yukle();
+      SinifHaritasi.ciz();
+    }
     Secim.bildir();
     erisimTazele(300);
     if (typeof sabitlenenAraclariCiz === "function") sabitlenenAraclariCiz();
@@ -12164,6 +13855,1035 @@ window.addEventListener("afterprint", () => $("#yazdir-alani").replaceChildren()
 
 sayfaKaydet("M3-S1", m3s1);
 sayfaKaydet("M3-S2", m3s2);
+</script>
+<script>/* ==== sinavlar.js ==== */
+/* M3-S3 Ders Sonu Sınavı: sınav/soru bankası, toplu içe aktarım, tek tık başlatma, canlı takip ve analiz. */
+"use strict";
+
+(() => {
+  const DURUM_TONU = { taslak: "notr", aktif: "iyi", kapali: "uyari", arsiv: "notr" };
+  const OTURUM_TONU = { girmedi: "notr", devam: "uyari", teslim: "iyi", sure_doldu: "mavi" };
+  const OTURUM_ADI = {
+    girmedi: "Girmedi",
+    devam: "Çözüyor",
+    teslim: "Teslim etti",
+    sure_doldu: "Süre doldu",
+  };
+  const TUR_ADLARI = {
+    tek_secim: "Tek Seçim",
+    cok_secim: "Çoklu Seçim",
+    dogru_yanlis: "Doğru / Yanlış",
+    kisa_cevap: "Kısa Cevap",
+    eslestirme: "Eşleştirme",
+    acik_uclu: "Açık Uçlu",
+  };
+  const GIRIS_TIPI_AD = {
+    her_ikisi: "Kod + PIN",
+    kod: "Teslim Kodu",
+    pin: "Sınav PIN'i",
+  };
+  const ORNEK_ICERIK = {
+    aiken: "Python'da ekrana yazı yazdıran temel fonksiyon hangisidir?\nA) echo\nB) print\nC) input\nD) write\nANSWER: B\n\nPardus hangi Linux ailesine dayanır?\nA) Fedora\nB) Arch\nC) Debian\nANSWER: C",
+    csv: "tur;puan;metin;secenekler;dogru_cevap;etiket\ntek_secim;10;2 * 5 işleminin sonucu nedir?;7|10|12|25;1;Temel\ndogru_yanlis;10;Pardus açık kaynaklı bir işletim sistemidir.;;true;Pardus\nkisa_cevap;15;HTTP protokolünün varsayılan portu nedir?;;80|80 port;Ağ\neslestirme;15;Protokol ve portları eşleştirin;HTTP=80|HTTPS=443|SSH=22;;Ağ",
+    json: '[\n  {\n    "tur": "tek_secim",\n    "puan": 10,\n    "metin": "Python\'da liste sonuna eleman ekleyen metot?",\n    "secenekler": ["add()", "append()", "push()"],\n    "dogru_cevap": 1,\n    "etiket": "Python"\n  }\n]',
+  };
+
+  let kuruldu = false;
+  let siniflar = [];
+  let sinavListesi = [];
+  let aktifDuzenleId = null;
+  let aktifDuzenleDetay = null;
+  let duzenlenenSinavId = null;
+  let duzenlenenSoruId = null;
+  let soruModalGorselAdi = null;
+  let aktifTakipId = null;
+  let aktifTakipVeri = null;
+  let takipZamanlayici = null;
+  let secimDinleyici = null;
+  let baslatModalSinav = null;
+
+  function _hucre(icerik, sinif = "") {
+    const td = el("td", sinif ? { class: sinif } : {});
+    if (icerik instanceof Node) td.append(icerik);
+    else td.textContent = icerik == null ? "—" : String(icerik);
+    return td;
+  }
+
+  function _tabloBasligi(tablo, basliklar) {
+    const thead = el("thead");
+    const tr = el("tr", {}, basliklar.map((b) => el("th", { metin: b })));
+    thead.append(tr);
+    tablo.append(thead);
+  }
+
+  function panelGoster(ad) {
+    if (ad !== "takip" && takipZamanlayici) {
+      clearInterval(takipZamanlayici);
+      takipZamanlayici = null;
+    }
+    $("#m3s3-liste-panel").hidden = ad !== "liste";
+    $("#m3s3-duzenle-panel").hidden = ad !== "duzenle";
+    $("#m3s3-takip-panel").hidden = ad !== "takip";
+    $("#m3s3-analiz-panel").hidden = ad !== "analiz";
+    if (ad === "liste") sinavlariYukle();
+  }
+
+  async function siniflariYukle() {
+    try {
+      siniflar = await api("/api/odev/siniflar");
+    } catch (_) {
+      siniflar = [];
+    }
+    const filtre = $("#m3s3-sinif-filtre");
+    const onceki = filtre.value;
+    filtre.replaceChildren(el("option", { value: "", metin: "Tüm sınıflar" }));
+    for (const s of siniflar) {
+      filtre.append(el("option", { value: s.id, metin: `${s.ad} (${s.ogrenci_sayisi})` }));
+    }
+    if (onceki && siniflar.some((s) => s.id === onceki)) filtre.value = onceki;
+  }
+
+  async function sinavlariYukle() {
+    try {
+      const [sList, cList] = await Promise.all([api("/api/sinav"), api("/api/odev/siniflar").catch(() => [])]);
+      sinavListesi = sList || [];
+      siniflar = cList || [];
+      const filtre = $("#m3s3-sinif-filtre");
+      const onceki = filtre.value;
+      filtre.replaceChildren(el("option", { value: "", metin: "Tüm sınıflar" }));
+      for (const s of siniflar) {
+        filtre.append(el("option", { value: s.id, metin: `${s.ad} (${s.ogrenci_sayisi})` }));
+      }
+      if (onceki && siniflar.some((s) => s.id === onceki)) filtre.value = onceki;
+      sinavTablosuCiz();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  function sinavTablosuCiz() {
+    const kap = $("#m3s3-sinav-tablo");
+    const filtreSinif = $("#m3s3-sinif-filtre").value;
+    const liste = filtreSinif ? sinavListesi.filter((s) => s.sinif_id === filtreSinif) : sinavListesi;
+    kap.replaceChildren();
+    if (!liste.length) {
+      kap.append(el("p", {
+        class: "ipucu",
+        metin: siniflar.length
+          ? "Seçilen sınıfta henüz sınav yok. “+ Yeni Sınav” düğmesiyle hemen oluşturabilirsiniz."
+          : "Önce “Ödev & Dosya Dağıt → Sınıflar ve Kodlar” bölümünden bir sınıf ve öğrenci listesi ekleyin.",
+      }));
+      return;
+    }
+
+    const tablo = el("table");
+    _tabloBasligi(tablo, ["Sınav", "Sınıf", "Süre / Soru", "Giriş / PIN", "Durum", "Katılım", "İşlemler"]);
+    const govde = el("tbody");
+
+    for (const s of liste) {
+      const pinBilgi = s.sinav_pin
+        ? `${GIRIS_TIPI_AD[s.giris_tipi] || s.giris_tipi} (${s.sinav_pin})`
+        : (GIRIS_TIPI_AD[s.giris_tipi] || s.giris_tipi);
+
+      const durumBtnMetin = s.durum === "aktif" ? "⏹ Kapat"
+        : s.durum === "kapali" ? "📦 Arşivle"
+        : s.durum === "arsiv" ? "📤 Arşivden Çıkar"
+        : "▶ Aç";
+      const durumEylem = s.durum === "aktif" ? "kapat"
+        : s.durum === "kapali" ? "arsivle"
+        : s.durum === "arsiv" ? "arsivden_cikar"
+        : "ac";
+
+      const islem = el("td", { class: "dugme-grubu" },
+        dugme("🚀 Başlat", "M3-S3-B10", () => sinifBaslatModalAc(s), "birincil kucuk"),
+        dugme("✏️ Sorular", "M3-S3-B11", () => duzenleAc(s.id), "ikincil kucuk"),
+        dugme("📊 Takip", "M3-S3-B12", () => takipAc(s.id), "ikincil kucuk"),
+        dugme("📈 Analiz", "M3-S3-B13", () => analizAc(s.id), "ikincil kucuk"),
+        dugme("⚙️", "M3-S3-B14", () => sinavModalAc(s), "ikincil kucuk"),
+        dugme("📋 Kopyala", "M3-S3-B15", () => sinavKopyala(s), "ikincil kucuk"),
+        dugme(durumBtnMetin, "M3-S3-B16", () => sinavDurumDegistir(s.id, durumEylem), "ikincil kucuk"),
+        dugme("🗑️", "M3-S3-B17", () => sinavSil(s), "tehlikeli kucuk"),
+      );
+
+      govde.append(el("tr", {},
+        _hucre(s.baslik),
+        _hucre(s.sinif),
+        _hucre(`${s.sure_dk} dk · ${s.soru_sayisi} soru (${s.toplam_puan} p)`),
+        _hucre(pinBilgi),
+        _hucre(rozet(s.durum_adi || s.durum, DURUM_TONU[s.durum] || "notr")),
+        _hucre(`${s.katilimci_sayisi || 0} / ${s.ogrenci_sayisi || 0}`),
+        islem,
+      ));
+    }
+    tablo.append(govde);
+    kap.append(tablo);
+  }
+
+  /* ---- Sınav Oluştur / Düzenle Modalı ---- */
+
+  function sinavModalAc(sinav = null) {
+    if (!siniflar.length) {
+      bildir("Sınav oluşturmadan önce Ödev & Dosya Dağıt bölümünden bir sınıf ekleyin.", true);
+      return;
+    }
+    duzenlenenSinavId = sinav ? sinav.id : null;
+    $("#sm-baslik-yazi").textContent = sinav ? "Sınav Ayarlarını Düzenle" : "Yeni Sınav Oluştur";
+    const sel = $("#sm-sinif");
+    sel.replaceChildren(...siniflar.map((c) => el("option", { value: c.id, metin: `${c.ad} (${c.ogrenci_sayisi} öğrenci)` })));
+    if (sinav) sel.value = sinav.sinif_id;
+    else if ($("#m3s3-sinif-filtre").value) sel.value = $("#m3s3-sinif-filtre").value;
+
+    $("#sm-baslik").value = sinav ? sinav.baslik : "";
+    $("#sm-aciklama").value = sinav ? (sinav.aciklama || "") : "";
+    $("#sm-sure").value = sinav ? sinav.sure_dk : 15;
+    $("#sm-giris-tipi").value = sinav ? sinav.giris_tipi : "her_ikisi";
+    $("#sm-pin").value = sinav ? (sinav.sinav_pin || "") : "";
+    $("#sm-havuz").value = sinav && sinav.havuz_adedi ? sinav.havuz_adedi : "";
+    $("#sm-sonuc-pol").value = sinav ? sinav.sonuc_politikasi : "hemen_puan";
+    $("#sm-soru-karistir").checked = sinav ? Boolean(sinav.soru_karistir) : true;
+    $("#sm-sik-karistir").checked = sinav ? Boolean(sinav.sik_karistir) : true;
+    $("#sm-odak-takibi").checked = sinav ? Boolean(sinav.odak_takibi) : true;
+    $("#sm-internet-kilidi").checked = sinav ? Boolean(sinav.internet_kilidi) : true;
+    $("#sm-hata").hidden = true;
+    $("#sinav-modal").showModal();
+  }
+
+  async function sinavKaydet() {
+    const hataEl = $("#sm-hata");
+    hataEl.hidden = true;
+    const havuzHam = $("#sm-havuz").value.trim();
+    const govde = {
+      sinif_id: $("#sm-sinif").value,
+      baslik: $("#sm-baslik").value.trim(),
+      aciklama: $("#sm-aciklama").value.trim(),
+      sure_dk: Number($("#sm-sure").value) || 15,
+      giris_tipi: $("#sm-giris-tipi").value,
+      sinav_pin: $("#sm-pin").value.trim() || null,
+      havuz_adedi: havuzHam ? Number(havuzHam) : null,
+      sonuc_politikasi: $("#sm-sonuc-pol").value,
+      soru_karistir: $("#sm-soru-karistir").checked,
+      sik_karistir: $("#sm-sik-karistir").checked,
+      odak_takibi: $("#sm-odak-takibi").checked,
+      internet_kilidi: $("#sm-internet-kilidi").checked,
+    };
+    if (!govde.baslik) {
+      hataEl.textContent = "Sınav başlığı zorunludur.";
+      hataEl.hidden = false;
+      return;
+    }
+    try {
+      if (duzenlenenSinavId) {
+        await api(`/api/sinav/${duzenlenenSinavId}`, govde, "PUT");
+        $("#sinav-modal").close();
+        bildir("Sınav ayarları güncellendi.");
+        if (aktifDuzenleId === duzenlenenSinavId) await duzenleAc(aktifDuzenleId);
+        else await sinavlariYukle();
+      } else {
+        const yanit = await api("/api/sinav", govde, "POST");
+        $("#sinav-modal").close();
+        bildir("Sınav oluşturuldu; şimdi soru ekleyebilirsiniz.");
+        await duzenleAc(yanit.id);
+      }
+    } catch (hata) {
+      hataEl.textContent = hata.message;
+      hataEl.hidden = false;
+    }
+  }
+
+  async function sinavDurumDegistir(sinavId, eylem) {
+    try {
+      await api(`/api/sinav/${sinavId}/durum`, { eylem });
+      bildir("Sınav durumu güncellendi.");
+      await sinavlariYukle();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  async function sinavKopyala(sinav) {
+    try {
+      const hedefSinifId = $("#m3s3-sinif-filtre").value || sinav.sinif_id;
+      const yanit = await api(`/api/sinav/${sinav.id}/kopyala`, {
+        hedef_sinif_id: hedefSinifId,
+        yeni_baslik: `${sinav.baslik} (Kopya)`,
+      });
+      bildir("Sınav ve tüm soruları kopyalandı.");
+      await sinavlariYukle();
+      if (yanit?.id) await duzenleAc(yanit.id);
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  async function sinavSil(sinav) {
+    if (!window.confirm(`"${sinav.baslik}" sınavı, tüm soruları ve öğrenci oturumları kalıcı olarak silinecek. Emin misiniz?`)) return;
+    try {
+      await api(`/api/sinav/${sinav.id}`, null, "DELETE");
+      bildir("Sınav silindi.");
+      await sinavlariYukle();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  /* ---- Soru Bankası / Düzenleme ---- */
+
+  async function duzenleAc(sinavId) {
+    aktifDuzenleId = sinavId;
+    panelGoster("duzenle");
+    try {
+      aktifDuzenleDetay = await api(`/api/sinav/${sinavId}`);
+      duzenleCiz();
+    } catch (hata) {
+      bildir(hata.message, true);
+      panelGoster("liste");
+    }
+  }
+
+  function duzenleCiz() {
+    const s = aktifDuzenleDetay;
+    if (!s) return;
+    const sorular = s.sorular || [];
+    const toplamPuan = sorular.reduce((a, b) => a + Number(b.puan || 0), 0);
+    $("#m3s3-duzenle-baslik").textContent = `${s.baslik} (${s.sinif})`;
+    $("#m3s3-duzenle-ozet").textContent = `${s.sure_dk} dk · ${sorular.length} soru · Toplam ${toplamPuan} puan · Durum: ${s.durum_adi || s.durum}`;
+    const pinEl = $("#m3s3-duzenle-pin");
+    if (s.sinav_pin) {
+      pinEl.textContent = `Sınav PIN: ${s.sinav_pin}`;
+      pinEl.hidden = false;
+    } else {
+      pinEl.hidden = true;
+    }
+
+    const kap = $("#m3s3-soru-listesi");
+    kap.replaceChildren();
+    if (!sorular.length) {
+      kap.append(el("div", { class: "kart" },
+        el("p", { class: "ipucu sifir-alt", metin: "Bu sınavda henüz soru yok. “+ Soru ekle” veya “📥 Toplu içe aktar” düğmesini kullanın." })));
+      return;
+    }
+
+    sorular.forEach((q, idx) => {
+      const kart = el("article", { class: "kart soru-onizleme-kart" });
+      const baslik = el("div", { class: "sinav-baslik-satir" },
+        el("div", {},
+          el("strong", { metin: `#${idx + 1} · ${TUR_ADLARI[q.tur] || q.tur} (${q.puan} puan)` }),
+          q.etiket ? el("span", { class: "rozet notr yan-bosluk", metin: q.etiket }) : null
+        ),
+        el("div", { class: "dugme-grubu" },
+          dugme("↑", "M3-S3-B18", () => soruTasima(idx, -1), "ikincil kucuk"),
+          dugme("↓", "M3-S3-B18", () => soruTasima(idx, 1), "ikincil kucuk"),
+          dugme("✏️ Düzenle", "M3-S3-B19", () => soruModalAc(q), "ikincil kucuk"),
+          dugme("🗑️", "M3-S3-B20", () => soruSil(q.id), "tehlikeli kucuk"),
+        )
+      );
+
+      const metin = el("p", { class: "soru-onizleme-metin", metin: q.metin });
+      kart.append(baslik, metin);
+      if (q.kod_blogu) kart.append(el("pre", { class: "kod-onizleme", metin: q.kod_blogu }));
+      if (q.gorsel_adi) {
+        kart.append(el("img", {
+          class: "soru-gorsel-kucuk",
+          alt: `Soru ${idx + 1} görseli`,
+          src: `/api/sinav/${s.id}/gorsel/${encodeURIComponent(q.gorsel_adi)}`,
+        }));
+      }
+
+      const ozet = _soruDogruOzeti(q);
+      if (ozet) kart.append(el("p", { class: "ipucu sifir-alt", metin: ozet }));
+      kap.append(kart);
+    });
+  }
+
+  function _soruDogruOzeti(q) {
+    if (q.tur === "tek_secim" && Array.isArray(q.secenekler)) {
+      const d = Number(q.dogru_cevap);
+      return `Şıklar (${q.secenekler.length}) · Doğru: ${q.secenekler[d] ?? d}`;
+    }
+    if (q.tur === "cok_secim" && Array.isArray(q.secenekler)) {
+      const d = Array.isArray(q.dogru_cevap) ? q.dogru_cevap.map((i) => q.secenekler[Number(i)] ?? i).join(", ") : "";
+      return `Çoklu Doğru: ${d}`;
+    }
+    if (q.tur === "dogru_yanlis") return `Doğru Cevap: ${q.dogru_cevap ? "Doğru" : "Yanlış"}`;
+    if (q.tur === "kisa_cevap") {
+      const liste = Array.isArray(q.dogru_cevap) ? q.dogru_cevap.join(" | ") : String(q.dogru_cevap || "");
+      return `Kabul Edilen Cevaplar: ${liste}`;
+    }
+    if (q.tur === "eslestirme" && Array.isArray(q.secenekler)) {
+      return "Eşleştirme: " + q.secenekler.map((c) => `${c.sol} → ${c.sag}`).join(" · ");
+    }
+    if (q.tur === "acik_uclu") return q.dogru_cevap ? `Puanlama Yönergesi: ${q.dogru_cevap}` : "Öğretmen tarafından manuel puanlanır";
+    return "";
+  }
+
+  async function soruTasima(indeks, yon) {
+    const sorular = aktifDuzenleDetay?.sorular || [];
+    const hedef = indeks + yon;
+    if (hedef < 0 || hedef >= sorular.length) return;
+    const idler = sorular.map((q) => q.id);
+    [idler[indeks], idler[hedef]] = [idler[hedef], idler[indeks]];
+    try {
+      await api(`/api/sinav/${aktifDuzenleId}/sorular/sirala`, { soru_idler: idler });
+      await duzenleAc(aktifDuzenleId);
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  async function soruSil(soruId) {
+    if (!window.confirm("Bu soruyu silmek istediğinize emin misiniz?")) return;
+    try {
+      await api(`/api/sinav/sorular/${soruId}`, null, "DELETE");
+      bildir("Soru silindi.");
+      await duzenleAc(aktifDuzenleId);
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  /* ---- Soru Ekle / Düzenle Modalı ---- */
+
+  function soruModalAc(soru = null) {
+    duzenlenenSoruId = soru ? soru.id : null;
+    soruModalGorselAdi = soru ? (soru.gorsel_adi || null) : null;
+    $("#qm-baslik-yazi").textContent = soru ? "Soruyu Düzenle" : "Yeni Soru Ekle";
+    $("#qm-tur").value = soru ? soru.tur : "tek_secim";
+    $("#qm-puan").value = soru ? soru.puan : 10;
+    $("#qm-etiket").value = soru ? (soru.etiket || "") : "";
+    $("#qm-metin").value = soru ? soru.metin : "";
+    $("#qm-kod").value = soru ? (soru.kod_blogu || "") : "";
+    $("#qm-hata").hidden = true;
+    _gorselOnizlemeGuncelle();
+    _dinamikSoruAlaniCiz(soru);
+    $("#soru-modal").showModal();
+  }
+
+  function _gorselOnizlemeGuncelle() {
+    const onizle = $("#qm-gorsel-onizle");
+    const temizle = $("#qm-gorsel-temizle");
+    const adEl = $("#qm-gorsel-ad");
+    if (soruModalGorselAdi && aktifDuzenleId) {
+      onizle.src = `/api/sinav/${aktifDuzenleId}/gorsel/${encodeURIComponent(soruModalGorselAdi)}`;
+      onizle.hidden = false;
+      temizle.hidden = false;
+      adEl.textContent = soruModalGorselAdi;
+    } else {
+      onizle.src = "";
+      onizle.hidden = true;
+      temizle.hidden = true;
+      adEl.textContent = "";
+    }
+  }
+
+  function _dinamikSoruAlaniCiz(mevcut = null) {
+    const tur = $("#qm-tur").value;
+    const kap = $("#qm-dinamik");
+    kap.replaceChildren();
+
+    if (tur === "tek_secim" || tur === "cok_secim") {
+      const coklu = tur === "cok_secim";
+      const baslik = el("label", { class: "blok-etiket kalin", metin: coklu ? "Şıklar ve Doğru Cevaplar (birden çok işaretlenebilir)" : "Şıklar ve Doğru Cevap" });
+      const liste = el("div", { id: "qm-sik-liste", class: "qm-liste ust-bosluk" });
+      const secenekler = (mevcut && Array.isArray(mevcut.secenekler) && mevcut.secenekler.length)
+        ? mevcut.secenekler : ["", "", "", ""];
+      const dogrular = coklu
+        ? new Set(Array.isArray(mevcut?.dogru_cevap) ? mevcut.dogru_cevap.map(Number) : [0])
+        : new Set([Number(mevcut?.dogru_cevap ?? 0)]);
+
+      const satirEkle = (metin, secili) => {
+        const satir = el("div", { class: "qm-satir" });
+        const secici = el("input", {
+          type: coklu ? "checkbox" : "radio",
+          name: "qm-dogru-sec",
+          class: "qm-dogru-kutu",
+          checked: secili,
+          title: "Doğru şık olarak işaretle",
+        });
+        const girdi = el("input", { type: "text", class: "qm-sik-metin", value: metin, placeholder: "Şık metni" });
+        const sil = dugme("✕", "M3-S3-B34", () => {
+          if (liste.children.length <= 2) { bildir("En az 2 şık olmalıdır.", true); return; }
+          satir.remove();
+        }, "ikincil kucuk");
+        satir.append(secici, girdi, sil);
+        liste.append(satir);
+      };
+
+      secenekler.forEach((m, i) => satirEkle(m, dogrular.has(i)));
+      const ekleBtn = dugme("+ Şık Ekle", "M3-S3-B33", () => satirEkle("", false), "ikincil kucuk ust-bosluk");
+      kap.append(baslik, liste, ekleBtn);
+    } else if (tur === "dogru_yanlis") {
+      const dogruMu = mevcut ? mevcut.dogru_cevap !== false : true;
+      kap.append(
+        el("label", { class: "blok-etiket kalin", metin: "Doğru Cevap" }),
+        el("div", { class: "arac-cubugu ust-bosluk" },
+          el("label", { class: "onay-kutusu satir-ici" },
+            el("input", { type: "radio", name: "qm-dy", value: "true", checked: dogruMu }), " Doğru"),
+          el("label", { class: "onay-kutusu satir-ici" },
+            el("input", { type: "radio", name: "qm-dy", value: "false", checked: !dogruMu }), " Yanlış"),
+        )
+      );
+    } else if (tur === "kisa_cevap") {
+      const ham = Array.isArray(mevcut?.dogru_cevap) ? mevcut.dogru_cevap.join("\n") : String(mevcut?.dogru_cevap || "");
+      kap.append(
+        el("label", { for: "qm-kisa-cevaplar", class: "blok-etiket kalin", metin: "Kabul Edilen Cevaplar (her satıra bir alternatif; büyük/küçük harf duyarsız)" }),
+        el("textarea", { id: "qm-kisa-cevaplar", rows: 3, value: ham, placeholder: "Örn.\nprint\nprint()" })
+      );
+    } else if (tur === "eslestirme") {
+      const ciftler = (mevcut && Array.isArray(mevcut.secenekler) && mevcut.secenekler.length)
+        ? mevcut.secenekler : [{ sol: "", sag: "" }, { sol: "", sag: "" }, { sol: "", sag: "" }];
+      const liste = el("div", { id: "qm-cift-liste", class: "qm-liste ust-bosluk" });
+      const ciftEkle = (sol, sag) => {
+        const satir = el("div", { class: "qm-cift-satir" });
+        const solG = el("input", { type: "text", class: "qm-cift-sol", value: sol, placeholder: "Sol ifade (Kavram)" });
+        const ok = el("span", { metin: "→" });
+        const sagG = el("input", { type: "text", class: "qm-cift-sag", value: sag, placeholder: "Sağ eşleşme (Karşılık)" });
+        const sil = dugme("✕", "M3-S3-B36", () => {
+          if (liste.children.length <= 2) { bildir("En az 2 eşleştirme çifti gereklidir.", true); return; }
+          satir.remove();
+        }, "ikincil kucuk");
+        satir.append(solG, ok, sagG, sil);
+        liste.append(satir);
+      };
+      ciftler.forEach((c) => ciftEkle(c.sol || "", c.sag || ""));
+      kap.append(
+        el("label", { class: "blok-etiket kalin", metin: "Eşleştirme Çiftleri (öğrencide sağ sütun otomatik karıştırılır)" }),
+        liste,
+        dugme("+ Çift Ekle", "M3-S3-B35", () => ciftEkle("", ""), "ikincil kucuk ust-bosluk")
+      );
+    } else if (tur === "acik_uclu") {
+      kap.append(
+        el("label", { for: "qm-rubrik", class: "blok-etiket kalin", metin: "Örnek Cevap / Puanlama Anahtarı (isteğe bağlı, yalnız öğretmen görür)" }),
+        el("textarea", { id: "qm-rubrik", rows: 2, value: String(mevcut?.dogru_cevap || ""), placeholder: "Örn. Döngü koşulu 5 puan, çıktı biçimi 5 puan" })
+      );
+    }
+  }
+
+  async function soruKaydet() {
+    const hataEl = $("#qm-hata");
+    hataEl.hidden = true;
+    const tur = $("#qm-tur").value;
+    const govde = {
+      tur,
+      puan: Number($("#qm-puan").value) || 10,
+      etiket: $("#qm-etiket").value.trim(),
+      metin: $("#qm-metin").value.trim(),
+      kod_blogu: $("#qm-kod").value,
+      gorsel_adi: soruModalGorselAdi,
+      secenekler: [],
+      dogru_cevap: null,
+    };
+    if (!govde.metin) {
+      hataEl.textContent = "Soru metni zorunludur.";
+      hataEl.hidden = false;
+      return;
+    }
+
+    if (tur === "tek_secim" || tur === "cok_secim") {
+      const satirlar = $$("#qm-sik-liste .qm-satir");
+      const siklar = [];
+      const dogrular = [];
+      satirlar.forEach((s) => {
+        const yazi = s.querySelector(".qm-sik-metin").value.trim();
+        const isaretli = s.querySelector(".qm-dogru-kutu").checked;
+        if (yazi) {
+          if (isaretli) dogrular.push(siklar.length);
+          siklar.push(yazi);
+        }
+      });
+      govde.secenekler = siklar;
+      govde.dogru_cevap = tur === "cok_secim" ? dogrular : (dogrular[0] ?? 0);
+    } else if (tur === "dogru_yanlis") {
+      const secili = $('input[name="qm-dy"]:checked');
+      govde.dogru_cevap = !secili || secili.value === "true";
+    } else if (tur === "kisa_cevap") {
+      const satirlar = ($("#qm-kisa-cevaplar")?.value || "")
+        .split(/\r?\n|\|/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      govde.dogru_cevap = satirlar;
+    } else if (tur === "eslestirme") {
+      const ciftler = $$("#qm-cift-liste .qm-cift-satir").map((r) => ({
+        sol: r.querySelector(".qm-cift-sol").value.trim(),
+        sag: r.querySelector(".qm-cift-sag").value.trim(),
+      })).filter((c) => c.sol && c.sag);
+      govde.secenekler = ciftler;
+      govde.dogru_cevap = null;
+    } else if (tur === "acik_uclu") {
+      govde.dogru_cevap = $("#qm-rubrik")?.value.trim() || "";
+    }
+
+    try {
+      if (duzenlenenSoruId) {
+        await api(`/api/sinav/sorular/${duzenlenenSoruId}`, govde, "PUT");
+        bildir("Soru güncellendi.");
+      } else {
+        await api(`/api/sinav/${aktifDuzenleId}/sorular`, govde, "POST");
+        bildir("Soru eklendi.");
+      }
+      $("#soru-modal").close();
+      await duzenleAc(aktifDuzenleId);
+    } catch (hata) {
+      hataEl.textContent = hata.message;
+      hataEl.hidden = false;
+    }
+  }
+
+  /* ---- Toplu Soru İçe Aktar ---- */
+
+  function iceAktarModalAc() {
+    const bicim = $("#im-bicim").value;
+    $("#im-ornek").textContent = ORNEK_ICERIK[bicim] || "";
+    $("#im-metin").value = "";
+    $("#im-sonuc").textContent = "";
+    $("#ice-aktar-modal").showModal();
+  }
+
+  async function iceAktarGonder() {
+    const metin = $("#im-metin").value;
+    const bicim = $("#im-bicim").value;
+    if (!metin.trim()) {
+      $("#im-sonuc").textContent = "Lütfen önce soru metnini yapıştırın veya dosya seçin.";
+      return;
+    }
+    try {
+      const yanit = await api(`/api/sinav/${aktifDuzenleId}/sorular/ice-aktar`, { metin, bicim });
+      const uyarilar = (yanit.hatalar || []).length ? ` — Uyarılar: ${yanit.hatalar.join(" | ")}` : "";
+      $("#im-sonuc").textContent = `${yanit.eklenen} soru başarıyla eklendi.${uyarilar}`;
+      if (yanit.eklenen > 0) await duzenleAc(aktifDuzenleId);
+    } catch (hata) {
+      $("#im-sonuc").textContent = `Hata: ${hata.message}`;
+    }
+  }
+
+  /* ---- Sınıfta Tek Tıkla Başlatma ---- */
+
+  async function sinifBaslatModalAc(sinav) {
+    if (!sinav) return;
+    baslatModalSinav = sinav;
+    if (!Veri.cihazlar.length) await cihazlariYukle();
+    $("#ssbm-baslik").textContent = `${sinav.baslik} (${sinav.sinif})`;
+    $("#ssbm-pin-bilgi").textContent = sinav.sinav_pin
+      ? `Öğrenciler teslim koduyla veya Sınav PIN'i (${sinav.sinav_pin}) ile giriş yapabilir.`
+      : "Öğrenciler kişisel teslim kodlarıyla giriş yapar.";
+    $("#ssbm-internet-kilitle").checked = Boolean(sinav.internet_kilidi);
+    $("#ssbm-tarayicida-ac").checked = true;
+    _baslatHedefSayisiGuncelle();
+    $("#sinif-sinav-baslat-modal").showModal();
+  }
+
+  function _baslatHedefSayisiGuncelle() {
+    const elHedef = $("#ssbm-hedef-bilgi");
+    if (!elHedef) return;
+    elHedef.replaceChildren(
+      "Seçili bilgisayar: ",
+      el("strong", { metin: String(Secim.liste().length) })
+    );
+  }
+
+  async function siniftaSinaviBaslat() {
+    if (!baslatModalSinav) return;
+    const kilitle = $("#ssbm-internet-kilitle").checked;
+    const ac = $("#ssbm-tarayicida-ac").checked;
+    try {
+      const yanit = await api("/api/sinif/sinav-baslat", {
+        sinav_id: baslatModalSinav.id,
+        cihazlar: Secim.liste(),
+        internet_kilitle: kilitle,
+        tarayicida_ac: ac,
+      });
+      $("#sinif-sinav-baslat-modal").close();
+      if (kilitle && Secim.liste().length) yanDurumGuncelle(undefined, true);
+      bildir(`"${baslatModalSinav.baslik}" aktif edildi${yanit.is_id ? "; öğrenci ekranlarına gönderiliyor…" : "."}`);
+      if (yanit.is_id) isIzle(yanit.is_id);
+      await takipAc(baslatModalSinav.id);
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  /* ---- Canlı Takip ---- */
+
+  async function takipAc(sinavId) {
+    aktifTakipId = sinavId;
+    panelGoster("takip");
+    await takipYenile();
+    if (takipZamanlayici) clearInterval(takipZamanlayici);
+    takipZamanlayici = setInterval(() => {
+      const gizli = $("#m3s3-takip-panel").hidden || $("#sayfa-M3-S3").hidden;
+      if (!gizli && aktifTakipId) takipYenile();
+    }, 5000);
+  }
+
+  async function takipYenile() {
+    if (!aktifTakipId) return;
+    try {
+      aktifTakipVeri = await api(`/api/sinav/${aktifTakipId}/takip`);
+      takipCiz();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  function _kalanMetin(sn) {
+    if (sn == null) return "—";
+    const dk = Math.floor(sn / 60);
+    const s = sn % 60;
+    return `${dk}d ${String(s).padStart(2, "0")}s`;
+  }
+
+  function takipCiz() {
+    if (!aktifTakipVeri) return;
+    const { sinav, ogrenciler, ozet } = aktifTakipVeri;
+    $("#m3s3-takip-baslik").textContent = `${sinav.baslik} — Canlı Takip`;
+    $("#m3s3-takip-bilgi").textContent = `${sinav.sinif} · Süre: ${sinav.sure_dk} dk · Durum: ${sinav.durum_adi}`;
+    const pinEl = $("#m3s3-takip-pin");
+    if (sinav.sinav_pin) {
+      pinEl.textContent = `Sınav PIN: ${sinav.sinav_pin}`;
+      pinEl.hidden = false;
+    } else {
+      pinEl.hidden = true;
+    }
+
+    $("#m3s3-takip-ozet").replaceChildren(
+      ozetKarti(ozet.toplam, "Öğrenci"),
+      ozetKarti(ozet.girmedi, "Girmedi"),
+      ozetKarti(ozet.devam, "Çözüyor", null, ozet.devam > 0),
+      ozetKarti(ozet.teslim, "Teslim etti"),
+      ozetKarti(ozet.odak_uyarisi, "Odak Uyarısı", null, ozet.odak_uyarisi > 0),
+      ozetKarti(ozet.bekleyen_puanlama, "Açık Uçlu Bekleyen", null, ozet.bekleyen_puanlama > 0),
+    );
+
+    const kap = $("#m3s3-takip-tablo");
+    const tablo = el("table");
+    _tabloBasligi(tablo, ["No", "Ad Soyad", "Durum", "İlerleme", "Kalan", "Puan", "Odak", "IP", "İşlemler"]);
+    const govde = el("tbody");
+
+    for (const o of ogrenciler) {
+      const ilerleme = o.toplam_soru ? `${o.cevaplanan}/${o.toplam_soru}` : "—";
+      const puan = o.toplam_puan != null ? `${o.toplam_puan}/${o.azami_puan}` : "—";
+      const odak = o.odak_kaybi > 0 ? rozet(`⚠️ ${o.odak_kaybi}`, "kotu") : rozet("Temiz", "iyi");
+      const islemler = el("td", { class: "dugme-grubu" });
+      if (o.oturum_id) {
+        const inceleYazi = o.bekleyen_acik_uclu > 0 ? `📝 Puanla (${o.bekleyen_acik_uclu})` : "📝 Kağıt";
+        islemler.append(dugme(inceleYazi, "M3-S3-B25", () => oturumPuanlaAc(o.oturum_id), o.bekleyen_acik_uclu > 0 ? "birincil kucuk" : "ikincil kucuk"));
+        if (o.durum === "devam") {
+          islemler.append(dugme("⏱️ +5 dk", "M3-S3-B26", () => ekSureGonder(sinav.id, 5, o.ogrenci_id), "ikincil kucuk"));
+        }
+        islemler.append(dugme("🔄 Sıfırla", "M3-S3-B27", () => oturumSifirla(sinav.id, o), "tehlikeli kucuk"));
+      } else {
+        islemler.textContent = "—";
+      }
+
+      govde.append(el("tr", {},
+        _hucre(o.numara),
+        _hucre(o.ad_soyad),
+        _hucre(rozet(OTURUM_ADI[o.durum] || o.durum, OTURUM_TONU[o.durum] || "notr")),
+        _hucre(ilerleme),
+        _hucre(_kalanMetin(o.kalan_sn)),
+        _hucre(puan),
+        _hucre(odak),
+        _hucre(o.istemci_ip || "—"),
+        islemler,
+      ));
+    }
+    tablo.append(govde);
+    kap.replaceChildren(tablo);
+  }
+
+  async function ekSureGonder(sinavId, dakika, ogrenciId) {
+    try {
+      const y = await api(`/api/sinav/${sinavId}/ek-sure`, { dakika, ogrenci_id: ogrenciId });
+      bildir(`${y.etkilenen} aktif oturuma +${dakika} dakika eklendi.`);
+      await takipYenile();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  async function herkesiBitirOnay(sinavId) {
+    const hedefPc = Secim.liste();
+    const onayMetni = hedefPc.length
+      ? `Aktif tüm öğrenci sınav oturumları kapatılacak ve seçili ${hedefPc.length} bilgisayarda internet kısıtı serbest bırakılacak. Devam edilsin mi?`
+      : "Sınav kapatılacak ve çözmeye devam eden tüm öğrencilerin mevcut cevapları otomatik teslim alınacak. Devam edilsin mi?";
+    if (!window.confirm(onayMetni)) return;
+    try {
+      const y = await api("/api/sinif/sinav-bitir", {
+        sinav_id: sinavId,
+        cihazlar: hedefPc,
+        interneti_ac: hedefPc.length > 0,
+      });
+      if (hedefPc.length) yanDurumGuncelle(undefined, false);
+      bildir(`Sınav kapatıldı (${y.kapatilan} aktif oturum teslim alındı).`);
+      if (y.is_id) isIzle(y.is_id);
+      await takipYenile();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  async function oturumSifirla(sinavId, o) {
+    if (!window.confirm(`${o.numara} ${o.ad_soyad} öğrencisinin sınav oturumu ve cevapları silinecek; öğrenci sıfırdan girebilecek. Emin misiniz?`)) return;
+    try {
+      await api(`/api/sinav/${sinavId}/oturum-sifirla`, { ogrenci_id: o.ogrenci_id });
+      bildir("Öğrenci oturumu sıfırlandı.");
+      await takipYenile();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  /* ---- Manuel Puanlama ve Oturum İnceleme ---- */
+
+  async function oturumPuanlaAc(oturumId) {
+    try {
+      const veri = await api(`/api/sinav/oturum/${oturumId}`);
+      const { oturum, cevaplar, olaylar } = veri;
+      $("#opm-baslik").textContent = `${oturum.numara} · ${oturum.ad_soyad} (${oturum.sinav_baslik})`;
+      $("#opm-meta").textContent = `Durum: ${OTURUM_ADI[oturum.durum] || oturum.durum} · Toplam Puan: ${oturum.toplam_puan ?? 0} / ${oturum.azami_puan} · Odak Kaybı: ${oturum.odak_kaybi} · IP: ${oturum.istemci_ip || "-"}`;
+
+      const kap = $("#opm-cevaplar");
+      kap.replaceChildren();
+      for (const c of cevaplar) {
+        const kart = el("div", { class: "kart ic-bosluk alt-bosluk" });
+        const puanInput = el("input", {
+          type: "number",
+          min: "0",
+          max: String(c.azami_puan),
+          step: "0.5",
+          value: c.alinan_puan != null ? String(c.alinan_puan) : "",
+          class: "kucuk-sayi",
+        });
+        const notInput = el("input", {
+          type: "text",
+          maxlength: 250,
+          value: c.ogretmen_notu || "",
+          placeholder: "Öğretmen geri bildirimi (isteğe bağlı)",
+        });
+        const kaydetBtn = dugme("Puanı Kaydet", "M3-S3-B43", async () => {
+          try {
+            const pVal = Number(puanInput.value);
+            if (Number.isNaN(pVal)) { bildir("Geçerli bir puan girin.", true); return; }
+            const yanit = await api(`/api/sinav/oturum/${oturumId}/puanla`, {
+              soru_id: c.soru_id,
+              puan: pVal,
+              not_metni: notInput.value.trim(),
+            });
+            $("#opm-meta").textContent = `Durum: ${OTURUM_ADI[oturum.durum] || oturum.durum} · Toplam Puan: ${yanit.toplam_puan} / ${oturum.azami_puan} · Odak Kaybı: ${oturum.odak_kaybi}`;
+            bildir("Puan güncellendi.");
+            await takipYenile();
+          } catch (hata) {
+            bildir(hata.message, true);
+          }
+        }, "birincil kucuk");
+
+        kart.append(
+          el("div", { class: "sinav-baslik-satir" },
+            el("strong", { metin: `Soru ${c.no} · ${TUR_ADLARI[c.tur] || c.tur} (Azami ${c.azami_puan} p)` }),
+            c.dogru_mu === 1 ? rozet("Doğru", "iyi") : c.dogru_mu === 0 ? rozet("Yanlış / Kısmi", "kotu") : rozet("Puan Bekliyor", "uyari")
+          ),
+          el("p", { class: "alt-bosluk", metin: c.metin }),
+          c.kod_blogu ? el("pre", { class: "kod-onizleme", metin: c.kod_blogu }) : null,
+          el("p", { class: "ipucu", metin: `Öğrenci Cevabı: ${_ogrenciCevapMetni(c)}` }),
+          el("div", { class: "puanla-satir" },
+            el("label", { metin: "Puan:" }),
+            puanInput,
+            notInput,
+            kaydetBtn
+          )
+        );
+        kap.append(kart);
+      }
+
+      const olayKap = $("#opm-olaylar");
+      olayKap.replaceChildren();
+      if (!olaylar.length) {
+        olayKap.append(el("p", { class: "ipucu", metin: "Odak kaybı veya şüpheli ekran olayı kaydedilmedi." }));
+      } else {
+        for (const o of olaylar) {
+          olayKap.append(el("p", { class: "ipucu", metin: `${o.zaman_yerel} — ${o.tur} ${o.detay ? `(${o.detay})` : ""}` }));
+        }
+      }
+      $("#oturum-puanla-modal").showModal();
+    } catch (hata) {
+      bildir(hata.message, true);
+    }
+  }
+
+  function _ogrenciCevapMetni(c) {
+    const v = c.ogrenci_cevabi;
+    if (v === null || v === undefined || v === "") return "Boş bırakılmış";
+    if (c.tur === "tek_secim" && Array.isArray(c.secenekler)) return c.secenekler[Number(v)] ?? String(v);
+    if (c.tur === "cok_secim" && Array.isArray(v) && Array.isArray(c.secenekler)) {
+      return v.map((i) => c.secenekler[Number(i)] ?? i).join(", ") || "Boş";
+    }
+    if (c.tur === "dogru_yanlis") return v ? "Doğru" : "Yanlış";
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  }
+
+  /* ---- Sınav Analizi & Rapor ---- */
+
+  async function analizAc(sinavId) {
+    panelGoster("analiz");
+    $("#m3s3-csv-indir").href = `/api/sinav/${sinavId}/csv`;
+    try {
+      const veri = await api(`/api/sinav/${sinavId}/analiz`);
+      analizCiz(veri);
+    } catch (hata) {
+      bildir(hata.message, true);
+      panelGoster("liste");
+    }
+  }
+
+  function analizCiz(veri) {
+    const { sinav, ozet, sorular, ogrenciler } = veri;
+    $("#m3s3-analiz-baslik").textContent = `${sinav.baslik} — Sınav Analiz Raporu`;
+    $("#m3s3-analiz-bilgi").textContent = `Sınıf: ${sinav.sinif} · Katılım: ${ozet.katilim}/${ozet.toplam_ogrenci} · Ortalama Başarı: %${ozet.ortalama_yuzde}`;
+    $("#m3s3-analiz-ozet").replaceChildren(
+      ozetKarti(ozet.katilim, "Teslim Eden", `/${ozet.toplam_ogrenci} öğrenci`),
+      ozetKarti(ozet.ortalama, "Ortalama Puan", `/ ${ozet.azami_puan}`),
+      ozetKarti(ozet.medyan, "Medyan"),
+      ozetKarti(ozet.en_yuksek, "En Yüksek"),
+      ozetKarti(ozet.en_dusuk, "En Düşük"),
+      ozetKarti(`%${ozet.ortalama_yuzde}`, "Sınıf Başarısı"),
+    );
+
+    const soruTablo = el("table");
+    _tabloBasligi(soruTablo, ["#", "Soru", "Tür / Etiket", "Doğru", "Yanlış / Boş", "Başarı (%)"]);
+    const soruGovde = el("tbody");
+    for (const q of sorular) {
+      const ton = q.basari_yuzdesi >= 70 ? "iyi" : q.basari_yuzdesi >= 40 ? "uyari" : "kotu";
+      soruGovde.append(el("tr", {},
+        _hucre(q.sira),
+        _hucre(q.metin),
+        _hucre(`${TUR_ADLARI[q.tur] || q.tur}${q.etiket ? ` · ${q.etiket}` : ""}`),
+        _hucre(`${q.dogru_sayisi}/${q.cevaplanan}`),
+        _hucre(`${q.yanlis_sayisi} yanlış · ${q.bos_sayisi} boş`),
+        _hucre(rozet(`%${q.basari_yuzdesi}`, ton)),
+      ));
+    }
+    soruTablo.append(soruGovde);
+    $("#m3s3-analiz-sorular").replaceChildren(soruTablo);
+
+    const ogrTablo = el("table");
+    _tabloBasligi(ogrTablo, ["No", "Ad Soyad", "Durum", "Puan", "Başarı", "Odak Kaybı", "Teslim Zamanı"]);
+    const ogrGovde = el("tbody");
+    for (const o of ogrenciler) {
+      const p = o.toplam_puan != null ? `${o.toplam_puan} / ${o.azami_puan}` : "—";
+      const yuzde = o.toplam_puan != null && o.azami_puan ? `%${((o.toplam_puan / o.azami_puan) * 100).toFixed(1)}` : "—";
+      ogrGovde.append(el("tr", {},
+        _hucre(o.numara),
+        _hucre(o.ad_soyad),
+        _hucre(OTURUM_ADI[o.durum] || o.durum),
+        _hucre(p),
+        _hucre(yuzde),
+        _hucre(o.odak_kaybi || 0),
+        _hucre(o.teslim_zamani || "—"),
+      ));
+    }
+    ogrTablo.append(ogrGovde);
+    $("#m3s3-analiz-ogrenciler").replaceChildren(ogrTablo);
+  }
+
+  function _yazdir() {
+    document.body.classList.add("sinav-rapor-yazdiriliyor");
+    const temizle = () => {
+      document.body.classList.remove("sinav-rapor-yazdiriliyor");
+      window.removeEventListener("afterprint", temizle);
+    };
+    window.addEventListener("afterprint", temizle);
+    window.print();
+    setTimeout(temizle, 1500);
+  }
+
+  /* ---- Sayfa Yaşam Döngüsü ---- */
+
+  function _kur() {
+    if (kuruldu) return;
+    kuruldu = true;
+
+    const kok = $("#sayfa-M3-S3");
+    if (kok) secimCubuguKur($(".secim-yeri", kok), "sinif", () => null);
+
+    $("#m3s3-yeni-sinav")?.addEventListener("click", () => sinavModalAc(null));
+    $("#m3s3-yenile")?.addEventListener("click", sinavlariYukle);
+    $("#m3s3-sinif-filtre")?.addEventListener("change", sinavTablosuCiz);
+    $("#m3s3-duzenle-geri")?.addEventListener("click", () => panelGoster("liste"));
+    $("#m3s3-yeni-soru")?.addEventListener("click", () => soruModalAc(null));
+    $("#m3s3-ice-aktar")?.addEventListener("click", iceAktarModalAc);
+    $("#m3s3-duzenle-baslat")?.addEventListener("click", () => sinifBaslatModalAc(aktifDuzenleDetay));
+    $("#m3s3-takip-geri")?.addEventListener("click", () => panelGoster("liste"));
+    $("#m3s3-analiz-geri")?.addEventListener("click", () => panelGoster("liste"));
+    $("#m3s3-takip-baslat")?.addEventListener("click", () => sinifBaslatModalAc(aktifTakipVeri?.sinav));
+    $("#m3s3-ek-sure-tum")?.addEventListener("click", () => ekSureGonder(aktifTakipId, 5, null));
+    $("#m3s3-herkesi-bitir")?.addEventListener("click", () => herkesiBitirOnay(aktifTakipId));
+    $("#m3s3-takip-analiz")?.addEventListener("click", () => analizAc(aktifTakipId));
+    $("#m3s3-yazdir")?.addEventListener("click", _yazdir);
+
+    $("#sm-kaydet")?.addEventListener("click", sinavKaydet);
+    $("#qm-tur")?.addEventListener("change", () => _dinamikSoruAlaniCiz(null));
+    $("#qm-kaydet")?.addEventListener("click", soruKaydet);
+    $("#qm-gorsel-temizle")?.addEventListener("click", () => {
+      soruModalGorselAdi = null;
+      _gorselOnizlemeGuncelle();
+    });
+    $("#qm-gorsel-dosya")?.addEventListener("change", async (ev) => {
+      const dosya = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      if (!dosya || !aktifDuzenleId) return;
+      try {
+        const y = await apiDosya(`/api/sinav/${aktifDuzenleId}/gorsel`, dosya);
+        soruModalGorselAdi = y.gorsel_adi;
+        _gorselOnizlemeGuncelle();
+        bildir("Soru görseli yüklendi.");
+      } catch (hata) {
+        bildir(hata.message, true);
+      }
+    });
+
+    $("#im-bicim")?.addEventListener("change", () => {
+      $("#im-ornek").textContent = ORNEK_ICERIK[$("#im-bicim").value] || "";
+    });
+    $("#im-dosya")?.addEventListener("change", (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const okuyucu = new FileReader();
+      okuyucu.onload = () => { $("#im-metin").value = String(okuyucu.result || ""); };
+      okuyucu.readAsText(f, "utf-8");
+    });
+    $("#im-gonder")?.addEventListener("click", iceAktarGonder);
+
+    $("#ssbm-tum-acik-sec")?.addEventListener("click", () => {
+      let say = 0;
+      for (const c of Veri.cihazlar) {
+        if (!c.korunan && c.erisim !== 0) {
+          Secim.sec(c.id, true);
+          say += 1;
+        }
+      }
+      Secim.bildir();
+      _baslatHedefSayisiGuncelle();
+      bildir(`${say} erişilebilir öğrenci bilgisayarı seçildi.`);
+    });
+    $("#ssbm-baslat")?.addEventListener("click", siniftaSinaviBaslat);
+
+    secimDinleyici = _baslatHedefSayisiGuncelle;
+    Secim.dinleyiciler.add(secimDinleyici);
+  }
+
+  sayfaKaydet("M3-S3", {
+    ac() {
+      _kur();
+      panelGoster("liste");
+    },
+    kapat() {
+      if (takipZamanlayici) {
+        clearInterval(takipZamanlayici);
+        takipZamanlayici = null;
+      }
+    },
+  });
+})();
 </script>
 <script>/* ==== kayitlar.js ==== */
 /* M4 Kayıtlar (S1 İşlem Geçmişi) ve M5 Ayarlar (S1 Uygulama Ayarları ve Referans Rehberi). */

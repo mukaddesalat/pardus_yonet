@@ -56,18 +56,34 @@ const m1s1 = {
   filtre: "",
   veyonFiltre: "",
   pcFiltre: "",
+  siralama: "ad",
+  aktifKip: "kutucuk",
   filtreDugumleri: [],
   kur() {
     this.filtreDugumleri = [...$("#m1s1-filtreler").children];
     const vf = $("#m1s1-veyon-filtre");
     vf.replaceChildren(...VEYON_FILTRELERI.map(([d, a]) => el("option", { value: d, metin: a })));
     vf.addEventListener("change", () => { this.veyonFiltre = vf.value; this.tablo.sayfaNo = 0; this.tablo.ciz(); Secim.bildir(); });
+    const sr = $("#m1s1-siralama");
+    try { this.siralama = localStorage.getItem("psy-m1s1-sira") || "ad"; } catch (_) { this.siralama = "ad"; }
+    if (sr) {
+      sr.value = this.siralama;
+      sr.addEventListener("change", () => {
+        this.siralama = sr.value;
+        try { localStorage.setItem("psy-m1s1-sira", this.siralama); } catch (_) {}
+        this.tablo.sayfaNo = 0;
+        this.tablo.ciz();
+      });
+    }
+    const kayitliKip = this.kipOku();
+    this.aktifKip = kayitliKip;
     this.tablo = new CihazTablosu($("#m1s1-tablo"), {
       islem: "durum",
       ekFiltre: (c) => durumFiltresi(c, this.filtre) && veyonFiltresi(c, this.veyonFiltre)
         && (!this.pcFiltre || pcDurumu(c).kod === this.pcFiltre),
+      sirala: (liste) => (this.siralama === "harita" && typeof haritaSirala === "function" ? haritaSirala(liste) : liste),
       ustEk: () => this.filtreDugumleri,
-      kip: this.kipOku(),
+      kip: kayitliKip === "harita" ? "kutucuk" : kayitliKip,
       kutucukEk: (c) => this.kutucukEk(c),
       sutunlar: [
         { baslik: "Bilgisayar", hucre: cihazHucresi },
@@ -94,11 +110,15 @@ const m1s1 = {
     $("#m1s1-filtre-temizle").addEventListener("click", () => {
       this.filtre = ""; $("#m1s1-filtre").value = ""; this.veyonFiltre = ""; $("#m1s1-veyon-filtre").value = "";
       this.pcFiltre = "";
+      this.siralama = "ad";
+      if ($("#m1s1-siralama")) $("#m1s1-siralama").value = "ad";
       this.tablo.arama = ""; Secim.lab = ""; Secim.bildir();
     });
+    if (typeof SinifHaritasi !== "undefined") SinifHaritasi.kur($("#m1s1-harita"));
     $("#m1s1-kip-kutucuk").addEventListener("click", () => this.kipSec("kutucuk"));
     $("#m1s1-kip-tablo").addEventListener("click", () => this.kipSec("tablo"));
-    this.kipDugmeleri();
+    if ($("#m1s1-kip-harita")) $("#m1s1-kip-harita").addEventListener("click", () => this.kipSec("harita"));
+    this.kipSec(this.aktifKip);
     $("#m1s1-ekle").addEventListener("click", () => cihazPenceresi(null));
     $("#m1s1-ice").addEventListener("click", iceAktarAc);
     $("#m1s1-durum").addEventListener("click", async () => {
@@ -137,6 +157,10 @@ const m1s1 = {
       if (hedefler) isBaslat("/api/sinif/duyuru", { cihazlar: hedefler, baslik: "Öğretmen Duyurusu", mesaj: mesaj.trim() });
     });
     $("#m1s1-internet").addEventListener("click", async () => {
+      if (typeof InternetKisitPanel !== "undefined") {
+        await InternetKisitPanel.ac();
+        return;
+      }
       const btn = $("#m1s1-internet");
       const kisitli = btn.dataset.kisitli === "1";
       const yeniKisitla = !kisitli;
@@ -144,18 +168,41 @@ const m1s1 = {
         islem: "sinif", cihazlar: Secim.liste(),
         baslik: yeniKisitla ? "Dış internet erişimini kısıtla" : "Dış internet erişimini aç",
         aciklama: yeniKisitla
-          ? "Öğrenci bilgisayarlarında yerel laboratuvar ağı (ödev portalı ve öğretmen PC) açık kalır; dış internet erişimi kapatılır."
+          ? "Öğrenci bilgisayarlarında yerel laboratuvar ağı açık kalır; dış internet erişimi tarayıcı politikasıyla kapatılır."
           : "Daha önce uygulanan internet kısıtlaması kaldırılır.",
       });
       if (hedefler) {
         await isBaslat("/api/sinif/internet", { cihazlar: hedefler, kisitla: yeniKisitla });
-        btn.dataset.kisitli = yeniKisitla ? "1" : "0";
-        yanDurumGuncelle(Uyg.ekranKilitli, yeniKisitla);
-        const baslikEl = $("#m1s1-internet-baslik");
-        if (baslikEl) baslikEl.textContent = yeniKisitla ? "İnterneti Aç (Kısıtlı)" : "İnterneti Kısıtla";
-        else btn.firstChild.textContent = yeniKisitla ? "İnterneti Aç" : "İnterneti Kısıtla";
       }
     });
+    const hizliSes = $("#m1s1-ses");
+    const sesPencere = $("#ses-penceresi");
+    const sesSeviye = $("#ses-seviye-giris");
+    const sesEtiket = $("#ses-seviye-etiket");
+    if (sesSeviye && sesEtiket) {
+      sesSeviye.addEventListener("input", () => { sesEtiket.textContent = `%${sesSeviye.value}`; });
+    }
+    const sesCalistir = async (eylem, baslik, aciklama) => {
+      const seviye = sesSeviye ? Number(sesSeviye.value) : 20;
+      const hedefler = await onayIste({
+        islem: "sinif", cihazlar: Secim.liste(), baslik, aciklama,
+      });
+      if (hedefler) {
+        if (sesPencere && sesPencere.open) sesPencere.close();
+        await isBaslat("/api/sinif/ses", { cihazlar: hedefler, eylem, seviye });
+      }
+    };
+    if (hizliSes && sesPencere) {
+      hizliSes.addEventListener("click", () => sesPencere.showModal());
+      $("#ses-btn-sessiz")?.addEventListener("click", () =>
+        sesCalistir("sessiz", "Seçili bilgisayarları sessize al", "Öğrenci bilgisayarlarının sesi tamamen kapatılır (önceki ses düzeyi kaydedilir)."));
+      $("#ses-btn-kis")?.addEventListener("click", () => {
+        const s = sesSeviye ? Number(sesSeviye.value) : 20;
+        return sesCalistir("kis", `Sesi %${s} düzeyine kıs`, `Öğrenci bilgisayarlarının ses düzeyi %${s} olarak ayarlanır (önceki ses düzeyi kaydedilir).`);
+      });
+      $("#ses-btn-geri")?.addEventListener("click", () =>
+        sesCalistir("geri", "Sesi eski haline getir", "Bilgisayarların ses düzeyi kısıt öncesi kaydedilen değerine geri döndürülür."));
+    }
     const hizliDosya = $("#m1s1-hizli-dosya");
     if (hizliDosya) hizliDosya.addEventListener("click", () => git("M3-S1"));
     const hizliTemizlik = $("#m1s1-hizli-temizlik");
@@ -166,14 +213,26 @@ const m1s1 = {
     try { return localStorage.getItem("psy-m1s1-kip") || "kutucuk"; } catch (_) { return "kutucuk"; }
   },
   kipSec(kip) {
+    this.aktifKip = kip;
     try { localStorage.setItem("psy-m1s1-kip", kip); } catch (_) { /* depolama yok */ }
-    this.tablo.kipAyarla(kip);
+    const haritaMi = kip === "harita";
+    const tabloEl = $("#m1s1-tablo");
+    const haritaEl = $("#m1s1-harita");
+    if (tabloEl) tabloEl.hidden = haritaMi;
+    if (haritaEl) haritaEl.hidden = !haritaMi;
+    if (haritaMi) {
+      if (typeof SinifHaritasi !== "undefined") SinifHaritasi.ciz();
+    } else {
+      this.tablo.kipAyarla(kip);
+    }
     this.kipDugmeleri();
   },
   kipDugmeleri() {
-    const kip = this.tablo.kip;
+    const kip = this.aktifKip || this.tablo.kip;
     $("#m1s1-kip-kutucuk").setAttribute("aria-pressed", String(kip === "kutucuk"));
     $("#m1s1-kip-tablo").setAttribute("aria-pressed", String(kip === "tablo"));
+    const hBtn = $("#m1s1-kip-harita");
+    if (hBtn) hBtn.setAttribute("aria-pressed", String(kip === "harita"));
   },
   kutucukEk(c) {
     const kap = el("div", { class: "pc-eylem" });
@@ -211,6 +270,10 @@ const m1s1 = {
   ac() {
     this.kartlar();
     this.tablo.ciz();
+    if (this.aktifKip === "harita" && typeof SinifHaritasi !== "undefined") {
+      SinifHaritasi.yukle();
+      SinifHaritasi.ciz();
+    }
     Secim.bildir();
     erisimTazele(300);
     if (typeof sabitlenenAraclariCiz === "function") sabitlenenAraclariCiz();

@@ -3,6 +3,27 @@
 Bu dosya [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini izler ve
 sürüm numaraları [Anlamsal Sürümleme](https://semver.org/lang/tr/) ile verilir.
 
+## [Yayınlanmamış]
+
+### Eklenen & Geliştirilen
+- **Faz 1 — Sınıf Haritası ve Standart Mod Ses Kontrolü (`M1-S1`):**
+  - Sınıf Masası'nda 3 görünüm kipi (*Ekran Kutucukları*, *📋 Liste*, *🗺️ Sınıf Haritası*), harita sırası veya ad/IP sıralaması, sürükle-bırak PC yerleşimi, 3 hazır şablon (*U-Düzeni*, *2'li Sıra*, *3'lü Sıra*) ve oda işaretçileri (*Öğretmen Masası*, *Akıllı Tahta*, *Kapı*).
+  - Konum verilerinin `envanter.db` (`cihaz.harita_x`, `cihaz.harita_y`) ve `GET/POST /api/harita` uçları üzerinden kalıcı olarak saklanması.
+  - Standart mod ses kontrolü (`POST /api/sinif/ses`, `M1-S1-B25`): tamamen sessize alma, belirlenen düzeye kısma (varsayılan `%20`) ve sesi eski haline getirme; arka plan kilitleme servisi kullanmadan `wpctl`/`pactl`/`amixer` ile müdahale ve önceki durumun `/var/lib/pardus-sinif-yonetimi/ses-durumu.json` dosyasına kaydedilmesi.
+- **Faz 2 — Sıfır `iptables` İnternet Erişim Kısıtı ve Tarayıcı Eklentisi:**
+  - Sıfır `iptables` ve `nftables` kuralı ile yerel laboratuvar ağına ve SSH bağlantısına dokunmayan internet kısıtlama mimarisi.
+  - `uygulama/eklenti/paketle.py` tarafından paketlenip yalnızca SSH/SFTP üzerinden (port `8090` bağımlılığı olmadan) dağıtılan özel Chromium/Chrome ve Firefox/Firefox-ESR WebExtension + yönetilen tarayıcı politikaları (`ExtensionSettings`, `URLBlocklist`/`URLAllowlist`, `WebsiteFilter`, gizli sekme ve DoH engelleme, `3rdparty`/managed-storage); isteğe bağlı öğretmen tarafından yüklenen Mozilla AMO imzalı `.xpi` desteği.
+  - `uygulama/internet_filtre.py` içinde 9 engelleme kategorisi (*Yapay Zeka*, *Oyun*, *Video*, *Sosyal Medya*, *VPN/Proxy & Eklenti Mağazası*, *Kopya/Çözüm & Kod Paylaşım*, *Bulut & Dosya Paylaşım*, *Müzik & Eğlence*, *Alışveriş & Forum/Sözlük*), 5 hazır profil (*Serbest (Kısıt Yok)*, *Ders Odak Modu*, *Kodlama Dersi Modu*, *Sınav Kilidi (Yalnız Sınav Portalı)*, *Tam Dış İnternet Kısıtı*) ve özel izinli/engelli alan adı desteği.
+- **Faz 3 — Ders Sonu Sınavı Modülü (`M3-S3`) ve Öğrenci Portalı Sınav Akışı:**
+  - *GÜNLÜK DERS AKIŞI* altında `M3-S3` öğretmen arayüzü: sınav CRUD, kopyalama, durum yaşam döngüsü (`Taslak` / `Aktif (Açık)` / `Kapalı` / `Arşiv`), `1–240 dk` süre, çift giriş seçeneği (*Teslim Kodu* / *6 karakterli (4–12 karakter) Sınav PIN'i* / *Her İkisi*), soru ve seçenek karıştırma / rastgele soru havuzu.
+  - 6 soru tipi (`tek_secim`, `cok_secim`, `dogru_yanlis`, `kisa_cevap`, `eslestirme`, `acik_uclu`), kod bloğu ve yerel görsel yükleme desteği ile Aiken, CSV ve JSON biçimlerinde toplu soru içe aktarma.
+  - Tek tıkla sınav başlatma (`POST /api/sinif/sinav-baslat`) ve isteğe bağlı beyaz listeli *Sınav Kilidi*, canlı izleme ekranı (`+5 dk` süre uzatma, odak kaybı rozeti, açık uçlu manuel puanlama, oturum sıfırlama, `POST /api/sinif/sinav-bitir`), soru zorluk analizi, UTF-8 BOM CSV dışa aktarma ve yazdırılabilir sınav raporu.
+  - Öğrenci Portalı (`uygulama/odev/portal.py`, port `8090`, yalıtılmış `pardus-odev` kullanıcısı): ikili giriş sekmesi (*Teslim Kodu* ve yalnızca ilgili tek sınava kapsamlı *6 karakterli (4–12 karakter) Sınav PIN'i*), otomatik kaydetme, geri sayım ve süre dolunca otomatik teslim, odak kaybı takibi ve görünürlük politikasına duyarlı sonuç ekranı.
+- **Dokümantasyon, Görsel Üretici, Paketleme ve CI Güncellemeleri (`araclar/belge_gorselleri_uret.py`, `paketleme/deb_yap.py`, `.github/workflows/ci.yml`):**
+  - Kılavuzlar (`README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `kullanim_kilavuzu.md`, `yonetici_kilavuzu.md`, `odev_kilavuzu.md`) Faz 1–3 kapsamıyla güncellendi; `belge_gorselleri_uret.py` çıktısına 3 yeni görsel (`21_sinif_haritasi.png`, `22_internet_kisiti.png`, `23_ders_sonu_sinavi.png`) eklendi ve mevcut 12 üretilen ekran görüntüsü yenilendi.
+  - `paketleme/deb_yap.py` içinde `.json` ve `.sh` dosyaları için LF normalizasyonu ve Faz 1–3 dosya doğrulama denetimleri.
+  - `.github/workflows/ci.yml` iş akışında test bağımlılıklarına `httpx` eklenmesi ile `belirtec_css.py --denetle` ve `onizleme_yap.py --denetle` kontrollerinin çalıştırılması.
+
 ## [0.9.0] — 2026-11-08
 
 ### Eklenen & Geliştirilen
@@ -14,7 +35,7 @@ sürüm numaraları [Anlamsal Sürümleme](https://semver.org/lang/tr/) ile veri
 - **Arayüz ve Menü Sadeleştirmesi:**
   - Modern 3 ana grup hiyerarşisi: *Günlük Ders Akışı*, *Araç Kutusu*, *Yönetici & Kurulum*.
   - Menü başlığı taşmaları ve seperatör hizalamaları düzeltildi; alt sekmeli gezinim getirildi.
-- **Ödev ve Materyal Dağıtımı (M1-S3):**
+- **Ödev ve Materyal Dağıtımı (M3-S1):**
   - Öğrenci masaüstü hedef klasörünü dinamik olarak belirleme (varsayılan `/home/ogrenci/Masaüstü/Odevler`, öğretmen dilerse `/home/ogrenci/Masaüstü/DersNotlari` vb. olarak değiştirebilir; klasör yoksa uzaktan otomatik oluşturulur).
   - Admin öğretmen ve standart ders öğretmeni rol yetkileri ayrıştırıldı.
 - **Belirgin ve Kendiliğinden Kapanan Öğrenci Bildirim Sistemi (OSD):**
