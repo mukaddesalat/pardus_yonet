@@ -1,6 +1,6 @@
 # Arayüz referans haritası (M / S / B)
 
-Sürüm 0.6.0. **Otomatik üretildi** (`python araclar/referans_haritasi.py`); kaynak `uygulama/arayuz/referans.js`. Elle düzenlemeyin.
+Sürüm 0.9.0. **Otomatik üretildi** (`python araclar/referans_haritasi.py`); kaynak `uygulama/arayuz/referans.js`. Elle düzenlemeyin.
 
 - **M** = menü, **S** = sayfa, **B** = düğme. Tam kod: `M2-S1-B3`.
 - Satır düğmeleri satırdaki bilgisayarın (veya öğrenci/ödev/iş) kimliğiyle biter: `M2-S1-B4-LAB01`. Tabloda `<kimlik>` diye gösterilir.

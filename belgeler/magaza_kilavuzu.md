@@ -13,7 +13,7 @@ Lab Kaptanı Komut Mağazası bağımsız, açık kaynaklı bir topluluk deposu 
 * **Mağaza Web Adresi:** [https://github.com/mukaddesalat/pardus_yonet_magaza](https://github.com/mukaddesalat/pardus_yonet_magaza)
 * **Git Klonlama Bağlantısı:** `https://github.com/mukaddesalat/pardus_yonet_magaza.git`
 * **Doğrudan Katalog JSON Bağlantısı:** `https://raw.githubusercontent.com/mukaddesalat/pardus_yonet_magaza/main/katalog.json`
-* **Öğretmen Bilgisayarındaki Yerel Konum:** `/var/lib/pardus-sinif-yonetimi/magaza/`
+* **Öğretmen Bilgisayarındaki Yerel Önbellek Konumu:** `/var/lib/pardus-sinif-yonetimi/magaza_katalog.json` (ve `envanter.db` içindeki `magaza_katalog_onbellek` ayarı; yerleşik paket kataloğu `/opt/pardus-sinif-yonetimi/uygulama/magaza/katalog.json`)
 
 > [!NOTE]
 > Lab Kaptanı, öğretmen bilgisayarında gereksiz disk alanı ve Git bağımlılığı yaratmamak için depodaki `katalog.json` dosyasını doğrudan HTTP GET ile çeker ve günceller. Öğretmen arayüzdeki **"Kataloğu Güncelle"** butonuna bastığında en güncel araç listesi anında panele yansır.

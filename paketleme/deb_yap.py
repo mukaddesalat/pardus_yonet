@@ -77,6 +77,8 @@ SISTEM_DOSYALARI = {
     "belgeler/kullanim_kilavuzu.md": (f"usr/share/doc/{PAKET}/kullanim_kilavuzu.md", 0o644),
     "belgeler/yonetici_kilavuzu.md": (f"usr/share/doc/{PAKET}/yonetici_kilavuzu.md", 0o644),
     "belgeler/odev_kilavuzu.md": (f"usr/share/doc/{PAKET}/odev_kilavuzu.md", 0o644),
+    "belgeler/magaza_kilavuzu.md": (f"usr/share/doc/{PAKET}/magaza_kilavuzu.md", 0o644),
+    "belgeler/arayuz_referans_haritasi.md": (f"usr/share/doc/{PAKET}/arayuz_referans_haritasi.md", 0o644),
     "belgeler/ornek_sinif_listesi.csv": (f"usr/share/doc/{PAKET}/ornek_sinif_listesi.csv", 0o644),
     "DESIGN.md": (f"usr/share/doc/{PAKET}/DESIGN.md", 0o644),
     "arayuz-onizleme.html": (f"usr/share/doc/{PAKET}/arayuz-onizleme.html", 0o644),

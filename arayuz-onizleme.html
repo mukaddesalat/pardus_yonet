@@ -3614,7 +3614,7 @@ dialog.genis { width: min(760px, 94vw); }
           <div class="magaza-repo-bilgi">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span>🌐 <strong>Komut Mağazası Deposu:</strong> <code id="m2s6-repo-etiket">github.com/mukaddesalat/pardus_yonet_magaza</code></span>
-              <span id="m2s6-repo-durum" class="rozet rozet-bilgi" style="background: #ECFDF5; color: #047857; font-weight: 600;">🟢 Çevrimdışı Hazır (8 Araç)</span>
+              <span id="m2s6-repo-durum" class="rozet rozet-bilgi" style="background: #ECFDF5; color: #047857; font-weight: 600;">🟢 Çevrimdışı Hazır (11 Araç)</span>
             </div>
             <div class="magaza-repo-eylemler" style="display: flex; align-items: center; gap: 6px;">
               <button id="btn-magaza-guncelle" type="button" class="ikincil kucuk" title="Uzak Git deposundan en güncel araç kataloğunu sorgular ve indirir">🔄 Kataloğu Güncelle</button>
@@ -3693,7 +3693,7 @@ dialog.genis { width: min(760px, 94vw); }
             <h2>➕ Öğretmen Araç Katkı Sihirbazı</h2>
             <div class="bilgi-kutusu">
               <p>💡 <strong>Öğretmenler İçin Basit Katkı Modeli:</strong></p>
-              <p>Öğretmenlerin hazırladığı faydalı komutlar için kurumsal şirketler gibi GPG/minisign anahtar imzalama zorunluluğu yoktur. Aşağıdaki taslak formunu doldurarak aracınızı oluşturabilir, test edebilir ve doğrudan <code>afyontugva/lab-kaptani-magaza</code> GitHub deposuna katkı olarak iletebilirsiniz.</p>
+              <p>Öğretmenlerin hazırladığı faydalı komutlar için kurumsal şirketler gibi GPG/minisign anahtar imzalama zorunluluğu yoktur. Aşağıdaki taslak formunu doldurarak aracınızı oluşturabilir, test edebilir ve doğrudan <code>mukaddesalat/pardus_yonet_magaza</code> GitHub deposuna katkı olarak iletebilirsiniz.</p>
             </div>
             <div class="form-izgara ust-bosluk">
               <label for="m2s6-katki-id">Araç Kimliği (ID)</label>
@@ -3860,7 +3860,7 @@ dialog.genis { width: min(760px, 94vw); }
             <div class="dagitim-ust-baslik">
               <div>
                 <h2 class="sifir-alt">🚀 Öğrenci Masaüstüne Dosya ve Web Bağlantısı Bırak</h2>
-                <p class="ipucu sifir-alt">Seçili öğrenci bilgisayarlarının <code id="m3s1-yol-ipucu">/home/ogrenci/Masaüstü/Odevler</code> klasörüne ders materyali bırakır veya Chromium tarayıcısında tam ekranda açılan web bağlantısı gönderir.</p>
+                <p class="ipucu sifir-alt">Seçili öğrenci bilgisayarlarının <code id="m3s1-yol-ipucu">/home/ogrenci/Masaüstü/Odevler</code> klasörüne ders materyali bırakır veya tarayıcıda açılan web bağlantısı gönderir.</p>
               </div>
               <button id="m3s1-portal-hemen-gonder" type="button" class="birincil kucuk" title="Ödev Teslim Portalı bağlantısını tüm sınıfa gönderir ve ekranlarda açar">🎯 Ödev Portalını Sınıfa Gönder ve Aç</button>
             </div>
@@ -3870,7 +3870,7 @@ dialog.genis { width: min(760px, 94vw); }
                   <div class="dagitim-ikon-rozet" aria-hidden="true">🌐</div>
                   <div>
                     <h3>Web Sayfası &amp; Ödev Portalı Bağlantısı</h3>
-                    <p>Öğrenci tıkladığında doğrudan Chromium tarayıcısında açılan bağlantı dosyası oluşturur ve sayfayı ekranlarda hemen en üstte açar.</p>
+                    <p>Öğrenci tıkladığında varsayılan tarayıcıda açılan bağlantı dosyası (<code>.desktop</code> + <code>.html</code>) oluşturur ve istenirse öğrenci ekranlarında tarayıcıyı hemen açar.</p>
                   </div>
                 </div>
                 <div class="dagitim-hazir-cubuk">
@@ -3883,7 +3883,7 @@ dialog.genis { width: min(760px, 94vw); }
                   <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://ogretmen.lab:8090/ veya https://..." aria-label="Web adresi">
                 </div>
                 <label class="onay-kutusu"><input id="m3s1-url-otomatik-ac" type="checkbox" checked>
-                  🚀 Gönderince öğrenci ekranlarında <strong>Chromium</strong> tarayıcısını tam ekranda ve en üstte hemen aç</label>
+                  🚀 Gönderince öğrenci ekranlarında tarayıcıyı (<strong>Chromium</strong>) hemen aç</label>
                 <div class="dagitim-eylem-satir">
                   <span class="ipucu">Hedef: <code id="m3s1-url-hedef-yol">/home/ogrenci/Masaüstü/Odevler/</code></span>
                   <button id="m3s1-url-gonder" type="button" class="birincil" data-ui-id="M3-S1-B22">🌐 Web Bağlantısını Gönder</button>
@@ -4822,12 +4822,12 @@ sudo bash yedekten-kur.sh</pre>
       <input id="sm-sure" type="number" min="1" max="240" value="15" required>
       <label for="sm-giris-tipi">Öğrenci giriş yöntemi</label>
       <select id="sm-giris-tipi">
-        <option value="her_ikisi">Öğrenci Teslim Kodu veya 6 Haneli Sınav PIN'i</option>
+        <option value="her_ikisi">Öğrenci Teslim Kodu veya 6 Karakterli Sınav PIN'i</option>
         <option value="kod">Yalnız Kişisel Teslim Kodu</option>
         <option value="pin">Yalnız Sınav PIN'i + Öğrenci No</option>
       </select>
       <label for="sm-pin">Sınav PIN'i (boşsa otomatik)</label>
-      <input id="sm-pin" type="text" maxlength="12" placeholder="Otomatik 6 haneli PIN üretilir">
+      <input id="sm-pin" type="text" maxlength="12" placeholder="Otomatik 6 karakterli PIN üretilir (ör. K7M-4P9)">
       <label for="sm-havuz">Soru havuzu adedi (isteğe bağlı)</label>
       <input id="sm-havuz" type="number" min="1" max="500" placeholder="Boşsa tüm sorular sorulur">
       <label for="sm-sonuc-pol">Sonuç görünürlüğü</label>
@@ -4979,7 +4979,7 @@ sudo bash yedekten-kur.sh</pre>
 "use strict";
 
 window.PSY_REFERANS = {
-  surum: "0.6.0",
+  surum: "0.9.0",
   uygulama: "Lab Kaptanı",
   // ikon: ortak.js IKONLAR içindeki ad (yalnız görsel; kod ve işlev değişmez)
   menuler: [
@@ -12639,7 +12639,7 @@ const m2s6 = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    bildir(`“${id}-arac.json” indirildi. afyontugva/lab-kaptani-magaza deposuna gönderebilirsiniz.`);
+    bildir(`“${id}-arac.json” indirildi. mukaddesalat/pardus_yonet_magaza deposuna gönderebilirsiniz.`);
   },
 
   katkiDeneSerbest() {
@@ -13686,8 +13686,8 @@ async function _m3s1WebBaglantisiGonder(baslik, url, otomatikAc, zorunluHosts = 
   const adaylar = _m3s1HedefCihazlar();
   const klasor = _m3s1HedefKlasor();
   const aciklamaEk = otomatikAc
-    ? `Masaüstü / ${klasor} klasörüne web bağlantısı bırakılacak ve öğrenci ekranlarında Chromium tarayıcısında tam ekranda ve en üstte hemen açılacaktır.`
-    : `Masaüstü / ${klasor} klasörüne doğrudan Chromium ile açılan web bağlantısı bırakılacaktır.`;
+    ? `Masaüstü / ${klasor} klasörüne web bağlantısı bırakılacak ve öğrenci ekranlarında tarayıcı ile hemen açılacaktır.`
+    : `Masaüstü / ${klasor} klasörüne tarayıcıda açılan web bağlantısı bırakılacaktır.`;
   const hedefler = await onayIste({
     islem: "sinif",
     cihazlar: adaylar,

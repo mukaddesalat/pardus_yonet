@@ -2165,7 +2165,7 @@ const m2s6 = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    bildir(`“${id}-arac.json” indirildi. afyontugva/lab-kaptani-magaza deposuna gönderebilirsiniz.`);
+    bildir(`“${id}-arac.json” indirildi. mukaddesalat/pardus_yonet_magaza deposuna gönderebilirsiniz.`);
   },
 
   katkiDeneSerbest() {

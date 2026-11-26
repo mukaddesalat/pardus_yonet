@@ -592,8 +592,8 @@ async function _m3s1WebBaglantisiGonder(baslik, url, otomatikAc, zorunluHosts = 
   const adaylar = _m3s1HedefCihazlar();
   const klasor = _m3s1HedefKlasor();
   const aciklamaEk = otomatikAc
-    ? `Masaüstü / ${klasor} klasörüne web bağlantısı bırakılacak ve öğrenci ekranlarında Chromium tarayıcısında tam ekranda ve en üstte hemen açılacaktır.`
-    : `Masaüstü / ${klasor} klasörüne doğrudan Chromium ile açılan web bağlantısı bırakılacaktır.`;
+    ? `Masaüstü / ${klasor} klasörüne web bağlantısı bırakılacak ve öğrenci ekranlarında tarayıcı ile hemen açılacaktır.`
+    : `Masaüstü / ${klasor} klasörüne tarayıcıda açılan web bağlantısı bırakılacaktır.`;
   const hedefler = await onayIste({
     islem: "sinif",
     cihazlar: adaylar,
