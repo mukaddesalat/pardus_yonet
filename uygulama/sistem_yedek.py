@@ -51,7 +51,10 @@ class SistemYedekHatasi(Exception):
 
 def yedek_dizini() -> Path:
     d = ayarlar.veri_yollari()["sistem_yedek_dizini"]
-    d.mkdir(parents=True, exist_ok=True)
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+    except PermissionError as e:
+        raise SistemYedekHatasi(f"Yedek dizinine erişilemiyor ({d}): İzin reddedildi ({e})") from e
     return d
 
 
@@ -563,9 +566,10 @@ def yedek_olustur(
         ozet_bilgi["deb_paketi"] = deb_yol.name if deb_yol else None
         ozet_bilgi["deb_dahil_edildi"] = deb_yol is not None
 
-        gecici_tar = hedef_arsiv.with_suffix(".tar.gz.gecici")
-        with gzip.open(gecici_tar, mode="wb", compresslevel=1) as gz_akis:
-            with tarfile.open(fileobj=gz_akis, mode="w", format=tarfile.PAX_FORMAT) as tf:
+        gecici_tar = hedef_arsiv.with_name(hedef_arsiv.name + ".gecici")
+        try:
+            with gzip.open(gecici_tar, mode="wb", compresslevel=1) as gz_akis, \
+                 tarfile.open(fileobj=gz_akis, mode="w", format=tarfile.PAX_FORMAT) as tf:
 
                 def _tar_dosya_ekle(kaynak_yol: Path, arsiv_ici_goreli: str, izin: int = 0o644) -> None:
                     if not kaynak_yol.is_file():
@@ -671,7 +675,14 @@ def yedek_olustur(
                 manifest_bytes = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
                 _tar_bellek_ekle(manifest_bytes, "manifest.json", 0o644, manifeste_ekle=False)
 
-        gecici_tar.replace(hedef_arsiv)
+            gecici_tar.replace(hedef_arsiv)
+        except OSError as e:
+            if gecici_tar.exists():
+                try:
+                    gecici_tar.unlink()
+                except OSError:
+                    pass
+            raise SistemYedekHatasi(f"Yedek arşivi yazılamadı: {e}") from e
 
     arsiv_boyut = hedef_arsiv.stat().st_size
     arsiv_sha256 = _sha256_dosya(hedef_arsiv)

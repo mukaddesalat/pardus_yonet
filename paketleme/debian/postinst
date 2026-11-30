@@ -30,6 +30,8 @@ fi
 #    Ödev verisi pardus-odev grubuna açıktır (setgid): yönetim servisi bu gruba
 #    systemd SupplementaryGroups ile girer; tersi mümkün değildir.
 install -d -m 0700 -o "$KULLANICI" -g "$KULLANICI" "$VERI"
+install -d -m 0700 -o "$KULLANICI" -g "$KULLANICI" "$VERI/sistem_yedekleri"
+chown -R "$KULLANICI:$KULLANICI" "$VERI"
 install -d -m 2770 -o "$ODEV_KULLANICI" -g "$ODEV_KULLANICI" "$ODEV_VERI"
 
 # 3) Portlar ve laboratuvar ağı (ilk kurulumda seçilir, güncellemede korunur)
