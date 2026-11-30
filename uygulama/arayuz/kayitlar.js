@@ -286,7 +286,7 @@ const m5s1 = {
     if (btn) btn.disabled = true;
     this.sistemOzetiCiz();
     this.yedekTablosuCiz();
-    await Veri.cihazlariYukle();
+    await cihazlariYukle();
     bildir(`Yedek başarıyla geri yüklendi (${(sonuc.geri_yuklenen || []).length} bileşen yenilendi).`);
   },
   async yedekSil(yedek) {

@@ -199,7 +199,7 @@ Bakım ve güç işlemleri, tek bir menü çatısı altında 3 pratik sekmeyle (
 #### 1. Ders Sonu & Tarayıcı Temizliği
 ![Ders Sonu ve Tarayıcı Temizliği](gorseller/04_bakim_ders_sonu.png)
 * **Masaüstü & Dosya Temizliği:** Seçili bilgisayarların Masaüstü, İndirilenler, Çöp Kutusu ve Geçici klasörlerini temizler. Silinen dosyalar güvenlik amacıyla öğrenci bilgisayarında yerel karantinaya alınır.
-* **Chromium Güvenli Temizlik:** Öğrencilerin açık bıraktığı oturumları, tarayıcı geçmişini ve şifreleri profil ayarlarını bozmadan sıfırlar; okul web kısayollarını yerinde tutar.
+* **Tarayıcı (Chromium + Firefox) Yönetimi ve Güvenli Temizlik:** Öğrencilerin açık bıraktığı oturumları, tarayıcı geçmişini ve şifreleri profil ayarlarını bozmadan sıfırlar; Chromium ve Firefox kurumsal kısıtlarını (hesap/eşitleme, gizli pencere) alt sekmelerle yönetip okul web kısayollarını yerinde tutar.
 
 #### 2. Güç ve Uyku Ayarları (Uyku Kilidi)
 ![Güç ve Uyku Ayarları](gorseller/05_bakim_guc_uyku.png)

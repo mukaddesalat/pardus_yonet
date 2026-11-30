@@ -269,9 +269,9 @@ def deb_onbellege_yukle(dosya_adi: str, icerik: bytes) -> dict:
 def _yedekten_kur_betigi_uret(manifest: dict) -> str:
     """Sıfırdan Pardus bilgisayarda uygulamayı kuran ve yedeği geri yükleyen bash betiği."""
     ozet = manifest.get("ozet") or {}
-    okul = ozet.get("okul_adi") or "Lab Kaptanı"
-    surum = manifest.get("uygulama_surumu") or ayarlar.VERSIYON
-    tarih = manifest.get("olusturma_zamani") or ""
+    okul = "".join(c for c in (ozet.get("okul_adi") or "Lab Kaptanı") if c not in ('$', '`', '\\', '"'))
+    surum = "".join(c for c in (manifest.get("uygulama_surumu") or ayarlar.VERSIYON) if c not in ('$', '`', '\\', '"'))
+    tarih = "".join(c for c in (manifest.get("olusturma_zamani") or "") if c not in ('$', '`', '\\', '"'))
     return f"""#!/usr/bin/env bash
 # ==============================================================================
 # Lab Kaptanı (Pardus Sınıf Yönetimi) — Yedekten Otomatik Kurulum ve Taşıma Betiği

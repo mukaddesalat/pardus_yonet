@@ -87,8 +87,12 @@ def paket_bilgisi(sha: str) -> dict | None:
 
 
 def paketler(tur: str = "genel") -> list[dict]:
-    return [paket_bilgisi(s["sha256"]) for s in
-            veritabani.sorgula("SELECT sha256 FROM paket WHERE tur=? ORDER BY zaman DESC", (tur,))]
+    liste = []
+    for s in veritabani.sorgula("SELECT * FROM paket WHERE tur=? ORDER BY zaman DESC", (tur,)):
+        p = dict(s)
+        p["kontrol"] = json.loads(p["kontrol"])
+        liste.append(p)
+    return liste
 
 
 def paket_sil(sha: str) -> bool:

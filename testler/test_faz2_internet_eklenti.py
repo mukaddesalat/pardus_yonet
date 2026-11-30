@@ -226,7 +226,12 @@ class TestUzakSinifSifirIptables:
             cr_kur = json.loads((ch_pol / "pardus-lab-kurallar.json").read_text(encoding="utf-8"))
             assert "chatgpt.com" in cr_kur["URLBlocklist"]
             assert cr_kur["IncognitoModeAvailability"] == 1
+            assert cr_kur["BrowserSignin"] == 0
+            assert cr_kur["SyncDisabled"] is True
             assert cr_kur["3rdparty"]["extensions"][meta["chromium_ext_id"]]["kip"] == "kara_liste"
+
+            ff_kara = json.loads(ff_pol.read_text(encoding="utf-8"))
+            assert ff_kara["policies"]["DisableFirefoxAccounts"] is True
 
             ms_dosya = json.loads((ff_ms / f"{meta['firefox_gecko_id']}.json").read_text(encoding="utf-8"))
             assert ms_dosya["type"] == "storage"
@@ -244,6 +249,11 @@ class TestUzakSinifSifirIptables:
             assert r_acik["tamam"] is True and r_acik["durum"] == "acik"
             cr_acik = json.loads((ch_pol / "pardus-lab-kurallar.json").read_text(encoding="utf-8"))
             assert "URLBlocklist" not in cr_acik
+            assert "BrowserSignin" not in cr_acik
+            assert "SyncDisabled" not in cr_acik
+
+            ff_acik = json.loads(ff_pol.read_text(encoding="utf-8"))
+            assert "DisableFirefoxAccounts" not in ff_acik["policies"]
 
             # 5. Kaldır -> mevcut admin politikası kalmalı, bizimkiler silinmeli
             r_kaldir = uzak_sinif.eklenti_yonet({"eylem": "kaldir"})
@@ -254,6 +264,25 @@ class TestUzakSinifSifirIptables:
             ff_son = json.loads(ff_pol.read_text(encoding="utf-8"))
             assert ff_son["policies"]["DontCheckDefaultBrowser"] is True
             assert "ExtensionSettings" not in ff_son["policies"]
+            assert "DisableFirefoxAccounts" not in ff_son["policies"]
+
+    def test_masaustu_url_firefox_yedek_tarayici(self, tmp_path):
+        masaustu = tmp_path / "Desktop"
+        sahte_kullanici = MagicMock(pw_name="ogrenci", pw_uid=1000, pw_gid=1000, pw_dir=tmp_path)
+        with patch.object(uzak_sinif, "_masaustu_dizini", return_value=masaustu), \
+             patch.object(uzak_sinif, "_ogrenci_bilgi", return_value=sahte_kullanici), \
+             patch.object(uzak_sinif, "_oturum_ortami", return_value=(sahte_kullanici, {"DISPLAY": ":0"})), \
+             patch.object(uzak_sinif, "_masaustu_guvenli_yap"), \
+             patch.object(uzak_sinif, "_arka_planda") as sahte_arka, \
+             patch.object(uzak_sinif, "_kullanici_bildir"), \
+             patch.object(uzak_sinif, "_ogrenci_sahip_yap"), \
+             patch.object(uzak_sinif, "_arac", side_effect=lambda ad: f"/usr/bin/{ad}" if ad in ("runuser", "firefox-esr") else None):
+            r = uzak_sinif.masaustu_url({"baslik": "Portal", "url": "http://ogretmen.lab:8090/", "otomatik_ac": True})
+            assert r["tamam"] is True
+            assert r["acildi"] is True
+            assert sahte_arka.called
+            args, _ = sahte_arka.call_args
+            assert any("/usr/bin/firefox-esr" in str(arg) for arg in args)
 
 
 class TestFaz2ApiVeSftp:

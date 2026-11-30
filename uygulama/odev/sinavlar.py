@@ -778,16 +778,39 @@ def ogrenci_sinavlari(ogrenci: dict, sinav_kapsam: str | None = None) -> list[di
     return sonuc
 
 
+def _kalan_saniye(oturum: dict, simdi_dt=None) -> int:
+    bitis = ortak.iso_oku(oturum.get("bitis_siniri"))
+    if not bitis:
+        return 0
+    referans = simdi_dt if simdi_dt is not None else ortak.simdi()
+    return max(0, int((bitis - referans).total_seconds()))
+
+
+def _sinav_soru_haritasi(sinav_id: str) -> dict[str, dict]:
+    return {
+        r["id"]: r
+        for r in vt.sorgula("SELECT * FROM sinav_soru WHERE sinav_id=?", (sinav_id,))
+    }
+
+
+def _oturum_cevap_haritasi(oturum_id: str) -> dict[str, dict]:
+    return {
+        r["soru_id"]: r
+        for r in vt.sorgula("SELECT * FROM sinav_cevap WHERE oturum_id=?", (oturum_id,))
+    }
+
+
 def _oturum_sorulari_ve_cevaplar(sinav: dict, oturum: dict) -> tuple[list[dict], dict]:
     soru_idler = json.loads(oturum["soru_sirasi_json"])
     sik_sirasi = json.loads(oturum.get("sik_sirasi_json") or "{}")
+    soru_haritasi = _sinav_soru_haritasi(sinav["id"])
     cevaplar = {
         r["soru_id"]: json.loads(r["cevap_json"]) if r["cevap_json"] is not None else None
         for r in vt.sorgula("SELECT soru_id, cevap_json FROM sinav_cevap WHERE oturum_id=?", (oturum["id"],))
     }
     sorular = []
     for qid in soru_idler:
-        satir = vt.tek("SELECT * FROM sinav_soru WHERE id=?", (qid,))
+        satir = soru_haritasi.get(qid)
         if not satir:
             continue
         q = _soru_sozluk(satir, gizle_cevap=True)
@@ -814,8 +837,7 @@ def oturum_baslat(ogrenci: dict, sinav_id: str, istemci_ip: str = "") -> dict:
     )
     if mevcut:
         if mevcut["durum"] == "devam":
-            bitis = ortak.iso_oku(mevcut["bitis_siniri"])
-            kalan_sn = max(0, int((bitis - ortak.simdi()).total_seconds()))
+            kalan_sn = _kalan_saniye(mevcut)
             if kalan_sn == 0 or s["durum"] != "aktif":
                 oturum_teslim(ogrenci, mevcut["id"], zorla=True)
                 return {"tamamlandi": True, "oturum_id": mevcut["id"], "sonuc": sonuc_getir(ogrenci, mevcut["id"])}
@@ -917,7 +939,7 @@ def cevap_kaydet(ogrenci: dict, oturum_id: str, soru_id: str, cevap) -> dict:
         "ON CONFLICT(oturum_id, soru_id) DO UPDATE SET cevap_json=excluded.cevap_json, guncelleme=excluded.guncelleme",
         (oturum_id, soru_id, json.dumps(cevap, ensure_ascii=False), simdi),
     )
-    return {"tamam": True, "zaman": simdi}
+    return {"tamam": True, "zaman": simdi, "kalan_sn": _kalan_saniye(oturum)}
 
 
 def olay_kaydet(ogrenci: dict, oturum_id: str, tur: str, detay: str = "") -> dict:
@@ -938,30 +960,36 @@ def _oturum_puanla(oturum_id: str) -> float:
     if not oturum:
         return 0.0
     soru_idler = json.loads(oturum["soru_sirasi_json"])
+    soru_haritasi = _sinav_soru_haritasi(oturum["sinav_id"])
     simdi = ortak.simdi_iso()
     toplam = 0.0
-    for qid in soru_idler:
-        q_satir = vt.tek("SELECT * FROM sinav_soru WHERE id=?", (qid,))
-        if not q_satir:
-            continue
-        q = _soru_sozluk(q_satir)
-        c_satir = vt.tek("SELECT * FROM sinav_cevap WHERE oturum_id=? AND soru_id=?", (oturum_id, qid))
-        if c_satir and c_satir["alinan_puan"] is not None and q["tur"] == "acik_uclu":
-            # Öğretmenin verdiği manuel puan korunur
-            toplam += float(c_satir["alinan_puan"])
-            continue
-        cevap = json.loads(c_satir["cevap_json"]) if (c_satir and c_satir["cevap_json"] is not None) else None
-        alinan, dogru_mu = puanla_soru(q, cevap)
-        if alinan is not None:
-            toplam += float(alinan)
-        vt.calistir(
-            "INSERT INTO sinav_cevap(oturum_id, soru_id, cevap_json, alinan_puan, dogru_mu, guncelleme) "
-            "VALUES(?,?,?,?,?,?) "
-            "ON CONFLICT(oturum_id, soru_id) DO UPDATE SET alinan_puan=excluded.alinan_puan, dogru_mu=excluded.dogru_mu",
-            (oturum_id, qid, json.dumps(cevap, ensure_ascii=False), alinan, dogru_mu, simdi),
-        )
-    toplam = round(toplam, 2)
-    vt.calistir("UPDATE sinav_oturum SET toplam_puan=? WHERE id=?", (toplam, oturum_id))
+    with vt.islem() as bag:
+        cevap_haritasi = {
+            r["soru_id"]: dict(r)
+            for r in bag.execute("SELECT * FROM sinav_cevap WHERE oturum_id=?", (oturum_id,)).fetchall()
+        }
+        for qid in soru_idler:
+            q_satir = soru_haritasi.get(qid)
+            if not q_satir:
+                continue
+            q = _soru_sozluk(q_satir)
+            c_satir = cevap_haritasi.get(qid)
+            if c_satir and c_satir["alinan_puan"] is not None and q["tur"] == "acik_uclu":
+                # Öğretmenin verdiği manuel puan korunur
+                toplam += float(c_satir["alinan_puan"])
+                continue
+            cevap = json.loads(c_satir["cevap_json"]) if (c_satir and c_satir["cevap_json"] is not None) else None
+            alinan, dogru_mu = puanla_soru(q, cevap)
+            if alinan is not None:
+                toplam += float(alinan)
+            bag.execute(
+                "INSERT INTO sinav_cevap(oturum_id, soru_id, cevap_json, alinan_puan, dogru_mu, guncelleme) "
+                "VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(oturum_id, soru_id) DO UPDATE SET alinan_puan=excluded.alinan_puan, dogru_mu=excluded.dogru_mu",
+                (oturum_id, qid, json.dumps(cevap, ensure_ascii=False), alinan, dogru_mu, simdi),
+            )
+        toplam = round(toplam, 2)
+        bag.execute("UPDATE sinav_oturum SET toplam_puan=? WHERE id=?", (toplam, oturum_id))
     return toplam
 
 
@@ -993,9 +1021,7 @@ def sonuc_getir(ogrenci: dict, oturum_id: str) -> dict:
         raise SinavHatasi("Sınav henüz teslim edilmedi", 409)
     pol = s["sonuc_politikasi"]
     gorunur = pol in ("hemen_detay", "hemen_puan") or s["durum"] != "aktif"
-    detay_gorunur = pol == "hemen_detay" or (pol != "sonra" and False)
-    if pol == "sonra" and s["durum"] != "aktif":
-        detay_gorunur = False
+    detay_gorunur = (pol == "hemen_detay") or (pol == "sonra" and s["durum"] != "aktif")
 
     bekleyen = vt.tek(
         "SELECT COUNT(*) AS n FROM sinav_cevap c JOIN sinav_soru q ON q.id=c.soru_id "
@@ -1019,13 +1045,15 @@ def sonuc_getir(ogrenci: dict, oturum_id: str) -> dict:
     }
     if detay_gorunur:
         soru_idler = json.loads(oturum["soru_sirasi_json"])
+        soru_haritasi = _sinav_soru_haritasi(s["id"])
+        cevap_haritasi = _oturum_cevap_haritasi(oturum_id)
         kalemler = []
         for idx, qid in enumerate(soru_idler, start=1):
-            q_satir = vt.tek("SELECT * FROM sinav_soru WHERE id=?", (qid,))
+            q_satir = soru_haritasi.get(qid)
             if not q_satir:
                 continue
             q = _soru_sozluk(q_satir)
-            c = vt.tek("SELECT * FROM sinav_cevap WHERE oturum_id=? AND soru_id=?", (oturum_id, qid))
+            c = cevap_haritasi.get(qid)
             kalemler.append({
                 "no": idx,
                 "soru_id": qid,
@@ -1053,6 +1081,18 @@ def canli_takip(sinav_id: str) -> dict:
         o["ogrenci_id"]: o
         for o in vt.sorgula("SELECT * FROM sinav_oturum WHERE sinav_id=?", (sinav_id,))
     }
+    cevap_ozet = {
+        r["oturum_id"]: r
+        for r in vt.sorgula(
+            "SELECT c.oturum_id, "
+            "SUM(CASE WHEN c.cevap_json IS NOT NULL AND c.cevap_json != 'null' THEN 1 ELSE 0 END) AS cevaplanan, "
+            "SUM(CASE WHEN q.tur='acik_uclu' AND c.alinan_puan IS NULL THEN 1 ELSE 0 END) AS bekleyen "
+            "FROM sinav_cevap c LEFT JOIN sinav_soru q ON q.id=c.soru_id "
+            "WHERE c.oturum_id IN (SELECT id FROM sinav_oturum WHERE sinav_id=?) "
+            "GROUP BY c.oturum_id",
+            (sinav_id,),
+        )
+    }
     satirlar = []
     simdi_dt = ortak.simdi()
     for ogr in ogrenciler:
@@ -1066,19 +1106,10 @@ def canli_takip(sinav_id: str) -> dict:
             })
             continue
         soru_idler = json.loads(ot["soru_sirasi_json"])
-        cevaplanan = vt.tek(
-            "SELECT COUNT(*) AS n FROM sinav_cevap WHERE oturum_id=? AND cevap_json IS NOT NULL AND cevap_json != 'null'",
-            (ot["id"],),
-        )["n"]
-        bekleyen = vt.tek(
-            "SELECT COUNT(*) AS n FROM sinav_cevap c JOIN sinav_soru q ON q.id=c.soru_id "
-            "WHERE c.oturum_id=? AND q.tur='acik_uclu' AND c.alinan_puan IS NULL",
-            (ot["id"],),
-        )["n"]
-        kalan = None
-        if ot["durum"] == "devam":
-            bitis = ortak.iso_oku(ot["bitis_siniri"])
-            kalan = max(0, int((bitis - simdi_dt).total_seconds()))
+        ozet_satir = cevap_ozet.get(ot["id"]) or {}
+        cevaplanan = int(ozet_satir.get("cevaplanan") or 0)
+        bekleyen = int(ozet_satir.get("bekleyen") or 0)
+        kalan = _kalan_saniye(ot, simdi_dt) if ot["durum"] == "devam" else None
         satirlar.append({
             "ogrenci_id": ogr["id"], "numara": ogr["numara"], "ad_soyad": ogr["ad_soyad"],
             "oturum_id": ot["id"], "durum": ot["durum"], "cevaplanan": cevaplanan,
@@ -1113,13 +1144,15 @@ def oturum_detay_ogretmen(oturum_id: str) -> dict:
     if not ot:
         raise SinavHatasi("Sınav oturumu bulunamadı", 404)
     soru_idler = json.loads(ot["soru_sirasi_json"])
+    soru_haritasi = _sinav_soru_haritasi(ot["sinav_id"])
+    cevap_haritasi = _oturum_cevap_haritasi(oturum_id)
     cevaplar = []
     for idx, qid in enumerate(soru_idler, start=1):
-        q_satir = vt.tek("SELECT * FROM sinav_soru WHERE id=?", (qid,))
+        q_satir = soru_haritasi.get(qid)
         if not q_satir:
             continue
         q = _soru_sozluk(q_satir)
-        c = vt.tek("SELECT * FROM sinav_cevap WHERE oturum_id=? AND soru_id=?", (oturum_id, qid))
+        c = cevap_haritasi.get(qid)
         cevaplar.append({
             "no": idx,
             "soru_id": qid,
@@ -1227,13 +1260,17 @@ def sinav_analizi(sinav_id: str) -> dict:
         azami = float(vt.tek("SELECT COALESCE(SUM(puan), 0) AS t FROM sinav_soru WHERE sinav_id=?", (sinav_id,))["t"])
 
     sorular = [_soru_sozluk(q) for q in vt.sorgula("SELECT * FROM sinav_soru WHERE sinav_id=? ORDER BY sira, id", (sinav_id,))]
+    tum_cevaplar = vt.sorgula(
+        "SELECT c.* FROM sinav_cevap c JOIN sinav_oturum o ON o.id=c.oturum_id "
+        "WHERE o.sinav_id=? AND o.durum IN ('teslim', 'sure_doldu')",
+        (sinav_id,),
+    )
+    cevaplar_soruya_gore: dict[str, list[dict]] = {}
+    for c in tum_cevaplar:
+        cevaplar_soruya_gore.setdefault(c["soru_id"], []).append(c)
     soru_istatistikleri = []
     for q in sorular:
-        cevaplar = vt.sorgula(
-            "SELECT c.* FROM sinav_cevap c JOIN sinav_oturum o ON o.id=c.oturum_id "
-            "WHERE o.sinav_id=? AND c.soru_id=? AND o.durum IN ('teslim', 'sure_doldu')",
-            (sinav_id, q["id"]),
-        )
+        cevaplar = cevaplar_soruya_gore.get(q["id"], [])
         toplam_c = len(cevaplar)
         dogru_say = sum(1 for c in cevaplar if c["dogru_mu"] == 1)
         bos_say = sum(1 for c in cevaplar if c["cevap_json"] in (None, "null", '""', "[]", "{}"))

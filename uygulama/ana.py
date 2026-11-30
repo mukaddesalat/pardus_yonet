@@ -16,14 +16,14 @@ import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import (ag, anahtar, ayarlar, debpaket, envanter, gorunum, guc, guc_ayar, guvenlik, hazirlik,
                internet_filtre, isler, kesif, komutlar, paketler, profil, secim, sinif_araclari,
-               sistem_yedek, tekillestirme, temizlik, veritabani, veyon, yedekler, yonetim)
+               sistem_yedek, ssh_araclari, tekillestirme, temizlik, veritabani, veyon, yedekler, yonetim)
 from .eklenti import paketle as eklenti_paketle
 from .odev import ortak as odev_ortak
 from .odev import sinavlar
@@ -32,6 +32,7 @@ from .odev.sinav_api import yonlendirici as sinav_yonlendirici
 from .odev.yonetim_api import yonlendirici as odev_yonlendirici
 
 log = logging.getLogger("psy")
+_audit_log = logging.getLogger("psy.audit")
 ARAYUZ_DIZINI = Path(__file__).parent / "arayuz"
 _aktif_ogretmen_ctx: contextvars.ContextVar[dict | None] = contextvars.ContextVar("_aktif_ogretmen_ctx", default=None)
 
@@ -89,6 +90,8 @@ def _yol_yetki_hata_mesaji(yol: str, metod: str, ogr: dict | None) -> str | None
         return "Sistem, okul ve öğretmen ayarları yalnızca Admin Öğretmen tarafından değiştirilebilir"
     if yol.startswith("/api/sistem-yedek"):
         return "Sistem yedeği alma ve geri yükleme işlemleri yalnızca Admin Öğretmen tarafından yapılabilir"
+    if yol.startswith("/api/yonetim"):
+        return "Yönetim hesapları ve parola işlemleri yalnızca Admin Öğretmen tarafından yapılabilir"
     return None
 
 
@@ -449,6 +452,10 @@ class AracSabitleIstek(BaseModel):
     sabitle: bool = True
 
 
+class MagazaGuncelleIstek(BaseModel):
+    repo_url: str | None = None
+
+
 class OkulBilgiIstek(BaseModel):
     ad: str
     alt_baslik: str | None = None
@@ -524,12 +531,22 @@ async def kurulum(istek: KurulumIstek):
 
 
 @uygulama.post("/api/giris")
-async def giris(istek: GirisIstek):
+async def giris(istek: GirisIstek, request: Request = None):
     if not guvenlik.kurulum_tamam_mi():
         raise HTTPException(409, "Önce ilk kurulum tamamlanmalı")
+    ip = request.client.host if request and request.client else "127.0.0.1"
+    try:
+        guvenlik.giris_hiz_denetle(ip)
+    except HTTPException:
+        _audit_log.warning("Giriş hız sınırı aşıldı: kullanici=%s ip=%s", istek.kullanici_adi or "-", ip)
+        raise
     ogr = guvenlik.ogretmen_dogrula(istek.kullanici_adi, istek.parola)
+    guvenlik.giris_sonuc_kaydet(ip, ogr is not None)
+    kullanici = (ogr or {}).get("kullanici_adi") or (istek.kullanici_adi or "-")
     if not ogr:
+        _audit_log.warning("Başarısız giriş denemesi: kullanici=%s ip=%s", kullanici, ip)
         raise HTTPException(401, "Kullanıcı adı veya parola hatalı")
+    _audit_log.info("Başarılı öğretmen girişi: kullanici=%s ip=%s", kullanici, ip)
     return _girisli_yanit(ogr)
 
 
@@ -799,46 +816,70 @@ async def yonetim_test_baglanti(istek: TestBaglantiIstek):
 @uygulama.post("/api/yonetim/parola_degistir", dependencies=[korumali])
 async def yonetim_parola_degistir(istek: ParolaDegistirIstek):
     _onay_gerekli(istek.onay, "Parola değiştirme için onay gereklidir")
-    ogr = guvenlik.aktif_ogretmen()
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
     if ogr and ogr.get("rol") != "admin":
         raise HTTPException(403, "Yönetici parolasını değiştirme yetkisi yalnızca Admin Öğretmen'e aittir.")
+    kullanici = istek.kullanici.strip()
+    if not re.match(r"^[a-zA-Z0-9_.-]+\Z", kullanici):
+        raise HTTPException(422, "Geçersiz kullanıcı adı.")
     if len(istek.yeni_parola) < 4:
         raise HTTPException(422, "Yeni parola en az 4 karakter olmalıdır.")
+    if "\n" in istek.yeni_parola or "\r" in istek.yeni_parola:
+        raise HTTPException(422, "Yeni parola satır sonu karakteri içeremez.")
+    hedef_idler = list(dict.fromkeys(istek.cihazlar))
 
-    def _is_yurut(is_id, iptal):
-        sinir = asyncio.Semaphore(4)
+    def _parola_tek(is_id: str, cihaz: dict) -> None:
+        ip, ad = cihaz["ip"], veritabani.cihaz_adi(cihaz)
+        veritabani.hedef_guncelle(is_id, ip, "calisiyor", "baglanti", f"{ad} — bağlanılıyor")
+        try:
+            istemci = yonetim.baglan(cihaz)
+        except Exception as e:
+            veritabani.hedef_guncelle(is_id, ip, "basarisiz", "baglanti", f"{ad} — Bağlanılamadı: {e}")
+            return
+        try:
+            girdi = f"{kullanici}:{istek.yeni_parola}\n"
+            rc, _stdout, stderr = ssh_araclari.sudo_komut(istemci, ["chpasswd"], girdi=girdi, zaman=15)
+            if rc == 0:
+                veritabani.hedef_guncelle(
+                    is_id, ip, "basarili", "parola", f"{ad} — '{kullanici}' parolası güncellendi"
+                )
+            else:
+                veritabani.hedef_guncelle(
+                    is_id, ip, "basarisiz", "parola", f"{ad} — chpasswd hatası: {stderr.strip()}"
+                )
+        except Exception as e:
+            veritabani.hedef_guncelle(is_id, ip, "basarisiz", "hata", f"{ad} — {e}")
+        finally:
+            istemci.close()
 
-        async def _tek(cid):
-            if iptal.is_set():
-                return
+    async def _parola_isi(is_id: str, iptal: asyncio.Event):
+        sinir = asyncio.Semaphore(ayarlar.DOGRULAMA_PARALELLIGI)
+
+        async def _tek(cid: str):
             cihaz = veritabani.cihaz(cid)
             if not cihaz:
                 return
             ip, ad = cihaz["ip"], veritabani.cihaz_adi(cihaz)
-            try:
-                istemci = yonetim.baglan(cihaz)
-            except Exception as e:
-                veritabani.hedef_guncelle(is_id, ip, "basarisiz", "baglanti", f"{ad} — Bağlanılamadı: {e}")
+            if iptal.is_set():
+                veritabani.hedef_guncelle(is_id, ip, "atlandi", "iptal", f"{ad} — Kullanıcı iptal etti")
                 return
-            try:
-                girdi = f"{istek.kullanici}:{istek.yeni_parola}\n"
-                rc, stdout, stderr = ssh_araclari.sudo_komut(istemci, ["chpasswd"], girdi=girdi, zaman=15)
-                if rc == 0:
-                    veritabani.hedef_guncelle(is_id, ip, "basarili", "parola", f"{ad} — '{istek.kullanici}' parolası güncellendi")
-                else:
-                    veritabani.hedef_guncelle(is_id, ip, "basarisiz", "parola", f"{ad} — chpasswd hatası: {stderr}")
-            except Exception as e:
-                veritabani.hedef_guncelle(is_id, ip, "basarisiz", "hata", f"{ad} — {e}")
-            finally:
-                istemci.close()
+            neden = secim.uygunluk(cihaz, "parola_degistir")
+            if neden:
+                veritabani.hedef_guncelle(is_id, ip, "atlandi", "kapsam", f"{ad} — {neden}")
+                return
+            async with sinir:
+                if iptal.is_set():
+                    veritabani.hedef_guncelle(is_id, ip, "atlandi", "iptal", f"{ad} — Kullanıcı iptal etti")
+                    return
+                await asyncio.to_thread(_parola_tek, is_id, cihaz)
 
-        loop = asyncio.get_event_loop()
-        loop.run_until_complete(asyncio.gather(*(_tek(c) for c in istek.cihazlar)))
+        await asyncio.gather(*(_tek(c) for c in hedef_idler))
 
     return _is_baslat(
-        "parola_degistir", {"kullanici": istek.kullanici, "hedef_sayisi": len(istek.cihazlar)},
-        istek.cihazlar,
-        lambda is_id, iptal: asyncio.to_thread(_is_yurut, is_id, iptal)
+        "parola_degistir",
+        {"kullanici": kullanici, "hedef_sayisi": len(hedef_idler)},
+        hedef_idler,
+        lambda is_id, iptal: _parola_isi(is_id, iptal),
     )
 
 
@@ -1668,8 +1709,9 @@ async def magaza_katalog_uc():
 
 
 @uygulama.post("/api/magaza/guncelle", dependencies=[korumali])
-async def magaza_guncelle_uc():
-    return await komutlar.magaza_katalogu_guncelle()
+async def magaza_guncelle_uc(istek: MagazaGuncelleIstek | None = Body(default=None)):
+    repo_url = istek.repo_url if isinstance(istek, MagazaGuncelleIstek) else None
+    return await komutlar.magaza_katalogu_guncelle(repo_url)
 
 
 @uygulama.get("/api/magaza/sabitler", dependencies=[korumali])

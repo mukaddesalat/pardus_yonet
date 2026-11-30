@@ -636,11 +636,13 @@ Lab Kaptanı'nda ders içi internet kısıtlaması **sıfır `iptables` prensibi
     4. `sinav_kilidi` — `Sınav Kilidi (Yalnız Sınav Portalı)` (`beyaz_liste`, `sinav_modu: true`)
     5. `tam_kisit` — `Tam Dış İnternet Kısıtı` (`beyaz_liste`)
   - **Baypas Önlemleri ve Portal Koruması:** Kısıtlı profillerde gizli sekme
-    engelleme (`IncognitoModeAvailability: 1` / `DisablePrivateBrowsing: true`)
-    ve tarayıcı DNS-over-HTTPS kapatma (`DnsOverHttpsMode: "off"` /
-    `DNSOverHTTPS: {"Enabled": false}`) etkinleştirilir. Beyaz liste ve sınav
-    kiplerinde öğrenci portalı (`ogretmen.lab`, `localhost`, `127.0.0.1` ve
-    öğretmen IP'si) otomatik açık tutulur.
+    engelleme (`IncognitoModeAvailability: 1` / `DisablePrivateBrowsing: true`),
+    tarayıcı hesap/eşitleme kilidi (`BrowserSignin: 0`, `SyncDisabled: true` /
+    `DisableFirefoxAccounts: true`) ve tarayıcı DNS-over-HTTPS kapatma
+    (`DnsOverHttpsMode: "off"` / `DNSOverHTTPS: {"Enabled": false}`)
+    etkinleştirilir. Beyaz liste ve sınav kiplerinde öğrenci portalı
+    (`ogretmen.lab`, `localhost`, `127.0.0.1` ve öğretmen IP'si) otomatik açık
+    tutulur.
 - **Elle Geri Alma / Kaldırma Komutları:** Panelden **Tarayıcı eklentisini
   kaldır** (`POST /api/internet/eklenti`, `eylem="kaldir"`) çalıştırılabilir ya da
   öğrenci PC'de root yetkisiyle eklenti ve politika dosyaları temizlenebilir:

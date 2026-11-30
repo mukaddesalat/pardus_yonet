@@ -608,6 +608,7 @@ function sayfaGoster(kod) {
   if (aktifSayfa && SAYFALAR[aktifSayfa] && SAYFALAR[aktifSayfa].kapat) SAYFALAR[aktifSayfa].kapat();
   aktifSayfa = kod;
   for (const s of $$(".sayfa")) s.hidden = s.id !== `sayfa-${kod}`;
+  Secim.bildir();
   const grup = _sayfayiIcerenGrup(kod);
   for (const b of $$(".sezgisel-nav-dugme")) {
     const aktif = Boolean(grup && b.dataset.grupId === grup.id);
@@ -887,6 +888,8 @@ class CihazTablosu {
     const sayfa = this.kap.closest(".sayfa");
     if (!this.kap.isConnected || (sayfa && sayfa.hidden)) return;  // sayfa açılınca çizilir
     const odak = document.activeElement && document.activeElement.id === `${this.kap.id}-ara`;
+    const imlecBas = odak ? document.activeElement.selectionStart : null;
+    const imlecSon = odak ? document.activeElement.selectionEnd : null;
     const filtreli = this.filtreli();
     const gorunen = this.gorunen();
     const ust = el("div", { class: "tablo-ust" },
@@ -947,7 +950,13 @@ class CihazTablosu {
       parcalar.push(this.kip === "kutucuk" ? this.izgara(gorunen) : tablo, alt);
     }
     this.kap.replaceChildren(...parcalar);
-    if (odak) { const g = $(`#${this.kap.id}-ara`); g.focus(); g.setSelectionRange(g.value.length, g.value.length); }
+    if (odak) {
+      const g = $(`#${this.kap.id}-ara`);
+      if (g) {
+        g.focus();
+        try { const son = g.value.length; g.setSelectionRange(imlecBas ?? son, imlecSon ?? son); } catch (_) {}
+      }
+    }
   }
 }
 
@@ -990,7 +999,8 @@ function secimCubuguKur(kap, islem, tabloGetir) {
   kap.replaceChildren(cubuk);
 
   const guncelle = () => {
-    if (!kap.isConnected) return;
+    const sayfa = kap.closest(".sayfa");
+    if (!kap.isConnected || (sayfa && sayfa.hidden)) return;
     const labler = Veri.labler();
     const secenekler = [el("option", { value: "", metin: "Tüm laboratuvarlar" }),
       ...labler.map((l) => el("option", { value: l, metin: l }))];
@@ -1018,10 +1028,27 @@ function secimCubuguKur(kap, islem, tabloGetir) {
  * döndürür (iş bu listeyle başlar; sonradan değişen seçim işi etkilemez).
  */
 async function onayIste({ islem, cihazlar, baslik, aciklama, uyarilar = [], yikici = false,
-  onayMetni = null, baslatMetni = "Onayla ve başlat", ek = null, canli = true, hedefEk = null }) {
+  onayMetni = null, baslatMetni = "Onayla ve başlat", ek = null, canli = true, hedefEk = null,
+  hedefler = null, kutuMetni = null }) {
+  if (kutuMetni) {
+    yikici = true;
+    onayMetni = onayMetni || kutuMetni;
+  }
   let ozet;
-  try { ozet = await api("/api/secim/ozet", { cihazlar, islem, canli }); }
-  catch (hata) { bildir(hata.message, true); return null; }
+  if (!islem && Array.isArray(hedefler)) {
+    ozet = {
+      hedefler: hedefler.map((h, i) =>
+        typeof h === "string"
+          ? { id: String(i + 1), ad: h, ip: "127.0.0.1", laboratuvar: "Yerel Sistem" }
+          : { id: h.id || String(i + 1), ad: h.ad || "Yerel Sistem", ip: h.ip || "127.0.0.1", laboratuvar: h.durum || h.laboratuvar || "—" }
+      ),
+      erisilemeyen: [],
+      kapsam_disi: [],
+    };
+  } else {
+    try { ozet = await api("/api/secim/ozet", { cihazlar, islem, canli }); }
+    catch (hata) { bildir(hata.message, true); return null; }
+  }
   const p = $("#onay-penceresi");
   $("#onay-baslik").textContent = baslik;
   $("#onay-aciklama").textContent = aciklama || "";

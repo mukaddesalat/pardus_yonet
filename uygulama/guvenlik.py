@@ -17,6 +17,41 @@ from . import ayarlar, veritabani
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1}
 
+_GIRIS_HATALARI: dict[str, list[float]] = {}
+_GIRIS_PENCERE_SN = 300
+_GIRIS_HATA_SINIRI = 10
+
+
+def _guncel_hatalar(ip: str, simdi_ts: float) -> list[float]:
+    sinir_ts = simdi_ts - _GIRIS_PENCERE_SN
+    hatalar = [ts for ts in _GIRIS_HATALARI.get(ip, []) if ts > sinir_ts]
+    if hatalar:
+        _GIRIS_HATALARI[ip] = hatalar
+    else:
+        _GIRIS_HATALARI.pop(ip, None)
+    return hatalar
+
+
+def giris_hiz_denetle(ip: str) -> None:
+    """Kısa sürede çok sayıda başarısız öğretmen girişi yapan IP'yi sınırlar."""
+    hatalar = _guncel_hatalar(ip, time.time())
+    if len(hatalar) >= _GIRIS_HATA_SINIRI:
+        raise HTTPException(
+            status_code=429,
+            detail="Çok fazla başarısız giriş denemesi. Lütfen 5 dakika bekleyin.",
+        )
+
+
+def giris_sonuc_kaydet(ip: str, basarili: bool) -> None:
+    """Başarılı girişte IP hata geçmişini temizler, başarısızda zaman damgası ekler."""
+    if basarili:
+        _GIRIS_HATALARI.pop(ip, None)
+        return
+    simdi_ts = time.time()
+    hatalar = _guncel_hatalar(ip, simdi_ts)
+    hatalar.append(simdi_ts)
+    _GIRIS_HATALARI[ip] = hatalar
+
 
 def _gizli_anahtar() -> bytes:
     """Çerez imzalama sırrı; ilk kullanımda üretilir ve veritabanında saklanır."""

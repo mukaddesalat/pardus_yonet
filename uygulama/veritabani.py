@@ -115,6 +115,9 @@ CREATE TABLE IF NOT EXISTS is_hedef (
     PRIMARY KEY (is_id, hedef)
 );
 
+CREATE INDEX IF NOT EXISTS idx_is_kaydi_baslangic ON is_kaydi(baslangic DESC);
+CREATE INDEX IF NOT EXISTS idx_is_hedef_is_id ON is_hedef(is_id);
+
 CREATE TABLE IF NOT EXISTS deneme_butcesi (
     ip     TEXT NOT NULL,
     hesap  TEXT NOT NULL,
@@ -239,7 +242,10 @@ def ac() -> sqlite3.Connection:
             yol.parent.mkdir(parents=True, exist_ok=True)
             _baglanti = sqlite3.connect(yol, check_same_thread=False)
             _baglanti.row_factory = sqlite3.Row
-            _baglanti.executescript("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
+            _baglanti.executescript(
+                "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; "
+                "PRAGMA busy_timeout=15000; PRAGMA foreign_keys=ON;"
+            )
             _baglanti.executescript(SEMA)
             _goc(_baglanti)
             _yerlesik_komutlari_yukle(_baglanti)
@@ -362,9 +368,19 @@ def cihaz_bul_veya_olustur(ip: str, port: int) -> str:
     return yeni_id
 
 
+_SUTUN_DESENI = re.compile(r"^[a-z_][a-z0-9_]*\Z")
+
+
+def _sutun_adi_dogrula(ad: str) -> None:
+    if not isinstance(ad, str) or not _SUTUN_DESENI.match(ad):
+        raise ValueError(f"Geçersiz sütun adı: {ad!r}")
+
+
 def cihaz_guncelle(cihaz_id: str, **alanlar) -> None:
     if not alanlar:
         return
+    for ad in alanlar:
+        _sutun_adi_dogrula(ad)
     if isinstance(alanlar.get("yonetim_hesaplari"), (list, tuple)):
         alanlar["yonetim_hesaplari"] = json.dumps(list(alanlar["yonetim_hesaplari"]))
     for alan in ("veyon_yapilandirma", "guc_durumu", "ses_durumu", "internet_durumu"):
@@ -422,17 +438,39 @@ def is_olustur(tip: str, parametreler: dict, hedefler: list[str],
     ogr_kullanici = (ogretmen or {}).get("kullanici_adi")
     ogr_ad = (ogretmen or {}).get("ad_soyad")
     ogr_rol = (ogretmen or {}).get("rol")
-    calistir(
-        "INSERT INTO is_kaydi(id, tip, durum, baslangic, parametreler, "
-        "ogretmen_kullanici, ogretmen_ad, ogretmen_rol) VALUES(?,?,?,?,?,?,?,?)",
-        (is_id, tip, "calisiyor", simdi(), json.dumps(parametreler, ensure_ascii=False),
-         ogr_kullanici, ogr_ad, ogr_rol),
-    )
-    for hedef in hedefler:
-        calistir(
-            "INSERT OR REPLACE INTO is_hedef(is_id, hedef, durum, zaman) VALUES(?,?,?,?)",
-            (is_id, hedef, "bekliyor", simdi()),
-        )
+    simdi_ts = simdi()
+    vt = ac()
+    with _kilit:
+        try:
+            vt.execute(
+                "INSERT INTO is_kaydi(id, tip, durum, baslangic, parametreler, "
+                "ogretmen_kullanici, ogretmen_ad, ogretmen_rol) VALUES(?,?,?,?,?,?,?,?)",
+                (is_id, tip, "calisiyor", simdi_ts,
+                 json.dumps(parametreler, ensure_ascii=False),
+                 ogr_kullanici, ogr_ad, ogr_rol),
+            )
+            if hedefler:
+                vt.executemany(
+                    "INSERT OR REPLACE INTO is_hedef(is_id, hedef, durum, zaman) VALUES(?,?,?,?)",
+                    [(is_id, hedef, "bekliyor", simdi_ts) for hedef in hedefler],
+                )
+            silinecek_idler = [
+                satir[0]
+                for satir in vt.execute(
+                    "SELECT id FROM is_kaydi "
+                    "WHERE durum IN ('tamamlandi', 'hata', 'iptal') "
+                    "AND id NOT IN (SELECT id FROM is_kaydi ORDER BY baslangic DESC, rowid DESC LIMIT 500)"
+                )
+            ]
+            for i in range(0, len(silinecek_idler), 500):
+                parca = silinecek_idler[i:i + 500]
+                yer_tutucu = ",".join("?" for _ in parca)
+                vt.execute(f"DELETE FROM is_hedef WHERE is_id IN ({yer_tutucu})", parca)
+                vt.execute(f"DELETE FROM is_kaydi WHERE id IN ({yer_tutucu})", parca)
+            vt.commit()
+        except Exception:
+            vt.rollback()
+            raise
     return is_id
 
 
@@ -684,6 +722,8 @@ def ogretmen_guncelle(ogretmen_id: str, **alanlar) -> dict | None:
     if "son_giris" in alanlar:
         guncel["son_giris"] = alanlar["son_giris"]
     if guncel:
+        for k in guncel:
+            _sutun_adi_dogrula(k)
         parcalar = ", ".join(f"{k}=?" for k in guncel)
         calistir(f"UPDATE ogretmen SET {parcalar} WHERE id=?", (*guncel.values(), ogretmen_id))
     return ogretmen_getir(ogretmen_id)

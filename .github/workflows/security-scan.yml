@@ -26,7 +26,6 @@ jobs:
         uses: gitleaks/gitleaks-action@f586c14365d4643c6aa59d472ae6e984bf47bb34 # v2.3.8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        continue-on-error: true
 
   semgrep:
     name: Semgrep (SAST)
@@ -46,7 +45,6 @@ jobs:
           pip install semgrep
           semgrep scan --config=p/default --config=p/owasp-top-ten --config=p/secrets --sarif --output=semgrep.sarif
           python -c "import json; f='semgrep.sarif'; d=json.load(open(f, encoding='utf-8')); [run.__setitem__('results', [r for r in run.get('results', []) if not r.get('suppressions')]) for run in d.get('runs', [])]; json.dump(d, open(f, 'w', encoding='utf-8'), indent=2)"
-        continue-on-error: true
 
       - name: Semgrep SARIF Yükle
         uses: github/codeql-action/upload-sarif@6bb031afdd8eb862ea3fc1848194185e076637e5 # v3.28.11
@@ -70,7 +68,6 @@ jobs:
           format: 'sarif'
           output: 'trivy.sarif'
           severity: 'CRITICAL,HIGH'
-        continue-on-error: true
 
       - name: Trivy SARIF Yükle
         uses: github/codeql-action/upload-sarif@6bb031afdd8eb862ea3fc1848194185e076637e5 # v3.28.11

@@ -475,7 +475,7 @@
       <section id="sayfa-M2-S1" class="sayfa" data-ui-id="M2-S1" hidden>
         <header class="sayfa-baslik">
           <h1>Ders Sonu &amp; Tarayıcı Temizliği</h1>
-          <p class="sayfa-aciklama">Ders bitiminde öğrenci bilgisayarlarında masaüstü ve dosya temizliği yapın veya Chromium tarayıcı geçmişini profil bozulmadan güvenle temizleyip okul kısayollarını sabitleyin.</p>
+          <p class="sayfa-aciklama">Ders bitiminde öğrenci bilgisayarlarında masaüstü ve dosya temizliği yapın veya Chromium ve Firefox tarayıcı geçmişini profil bozulmadan güvenle temizleyip okul kısayollarını sabitleyin.</p>
         </header>
 
         <!-- Üst Separatör: Bakım & Güç Sekmeleri -->
@@ -495,13 +495,13 @@
         </div>
         <div class="klasor-kutu">
 
-        <!-- M2-S1 İçi Separatör: Bilgisayar Temizliği vs Chromium Tarayıcı Temizliği -->
+        <!-- M2-S1 İçi Separatör: Bilgisayar Temizliği vs Tarayıcı (Chromium + Firefox) -->
         <div class="alt-sekmeler" role="tablist" aria-label="Temizlik ve Bakım Türü">
           <button type="button" id="m2s1-sekme-bilgisayar" class="alt-sekme aktif" role="tab" aria-selected="true">
             <span class="sekme-ikon">💻</span>Bilgisayar ve Masaüstü Temizliği
           </button>
           <button type="button" id="m2s1-sekme-tarayici" class="alt-sekme" role="tab" aria-selected="false">
-            <span class="sekme-ikon">🌐</span>Chromium Tarayıcı Temizliği &amp; Yönetimi
+            <span class="sekme-ikon">🌐</span>Tarayıcı Temizliği &amp; Yönetimi
           </button>
         </div>
 
@@ -544,16 +544,16 @@
           <div id="m2s1-tablo" class="tablo-kap"></div>
         </div>
 
-        <!-- PANEL 2: Chromium Tarayıcı Yönetimi ve Güvenli Temizlik -->
+        <!-- PANEL 2: Tarayıcı (Chromium + Firefox) Yönetimi ve Güvenli Temizlik -->
         <div id="m2s1-panel-tarayici" hidden>
           <div class="tarayici-yonetim-kart alt-bosluk">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 14px;">
               <div>
                 <h2 style="margin: 0 0 4px; font-size: 1.15rem; color: #1E293B; display: flex; align-items: center; gap: 8px;">
-                  🌐 Chromium Merkezi Tarayıcı Yönetimi ve Güvenlik Kısıtlamaları
+                  🌐 Tarayıcı Yönetimi ve Güvenlik Kısıtlamaları (Chromium + Firefox)
                 </h2>
                 <p style="margin: 0; font-size: 0.85rem; color: #64748B;">
-                  Laboratuvardaki öğrenci bilgisayarlarında Chromium kurumsal ilkelerini (policy) ve yer imlerini merkezden yönetin.
+                  Kısıtlamalar ve temizlik iki tarayıcıya birlikte uygulanır. Tarayıcıya özgü ilkeler aşağıdaki alt sekmelerde gösterilir.
                 </p>
               </div>
               <div style="display: flex; gap: 8px;">
@@ -562,27 +562,45 @@
               </div>
             </div>
 
-            <!-- Kısıtlama Durumları Şeridi -->
-            <div class="tarayici-kisit-cubuk">
+            <!-- Tarayıcıya özgü ilkeler: alt sekmeler -->
+            <div class="alt-sekmeler" role="tablist" aria-label="Tarayıcıya özgü ilkeler">
+              <button id="m2s1-tar-tab-chromium" type="button" class="alt-sekme aktif" role="tab" aria-selected="true" aria-controls="m2s1-tar-panel-chromium" data-tarayici-sekme="chromium">🌐 Chromium</button>
+              <button id="m2s1-tar-tab-firefox" type="button" class="alt-sekme" role="tab" aria-selected="false" aria-controls="m2s1-tar-panel-firefox" data-tarayici-sekme="firefox">🦊 Firefox / ESR</button>
+            </div>
+            <div id="m2s1-tar-panel-chromium" class="tarayici-kisit-cubuk" role="tabpanel" aria-labelledby="m2s1-tar-tab-chromium" data-tarayici-panel="chromium">
               <div class="tarayici-kisit-durum">
-                <span class="durum-rozet rozet-kirmizi">🔒 Kilitli</span>
-                <span class="durum-metin"><strong>Kişisel Oturum Açma</strong>Engellendi (Google Sync kapalı)</span>
+                <span class="durum-rozet rozet-kirmizi">🔒 Kısıtta</span>
+                <span class="durum-metin"><strong>Google Hesabı ve Eşitleme</strong><code>BrowserSignin=0</code>, <code>SyncDisabled</code></span>
               </div>
               <div class="tarayici-kisit-durum">
-                <span class="durum-rozet rozet-kirmizi">🔒 Kilitli</span>
-                <span class="durum-metin"><strong>Eklenti Yükleme</strong>Web mağazası engellendi</span>
-              </div>
-              <div class="tarayici-kisit-durum">
-                <span class="durum-rozet rozet-kirmizi">🔒 Kilitli</span>
-                <span class="durum-metin"><strong>Gizli Pencere (Incognito)</strong>Devre dışı bırakıldı</span>
+                <span class="durum-rozet rozet-kirmizi">🔒 Kısıtta</span>
+                <span class="durum-metin"><strong>Gizli Pencere (Incognito)</strong><code>IncognitoModeAvailability=1</code></span>
               </div>
               <div class="tarayici-kisit-durum">
                 <span class="durum-rozet rozet-yesil">✅ Açık</span>
-                <span class="durum-metin"><strong>Geliştirici Araçları (F12)</strong>Öğrenci kodlama/web eğitimi için serbest</span>
+                <span class="durum-metin"><strong>Geliştirici Araçları (F12)</strong>Kodlama/web eğitimi için serbest</span>
               </div>
               <div class="tarayici-kisit-durum">
-                <span class="durum-rozet rozet-mavi">⭐ Sabit</span>
-                <span class="durum-metin"><strong>Merkezi Sık Kullanılanlar</strong><code>🏫 Okul Kısayolları</code> klasörü kilitli</span>
+                <span class="durum-rozet rozet-mavi">📁 Politika</span>
+                <span class="durum-metin"><strong>Yönetilen ilke dizini</strong><code>/etc/chromium/policies/managed/</code></span>
+              </div>
+            </div>
+            <div id="m2s1-tar-panel-firefox" class="tarayici-kisit-cubuk" role="tabpanel" aria-labelledby="m2s1-tar-tab-firefox" data-tarayici-panel="firefox" hidden>
+              <div class="tarayici-kisit-durum">
+                <span class="durum-rozet rozet-kirmizi">🔒 Kısıtta</span>
+                <span class="durum-metin"><strong>Firefox Hesabı ve Eşitleme</strong><code>DisableFirefoxAccounts</code></span>
+              </div>
+              <div class="tarayici-kisit-durum">
+                <span class="durum-rozet rozet-kirmizi">🔒 Kısıtta</span>
+                <span class="durum-metin"><strong>Gizli Gezinti</strong><code>DisablePrivateBrowsing</code></span>
+              </div>
+              <div class="tarayici-kisit-durum">
+                <span class="durum-rozet rozet-yesil">✅ Açık</span>
+                <span class="durum-metin"><strong>Geliştirici Araçları (F12)</strong>Kodlama/web eğitimi için serbest</span>
+              </div>
+              <div class="tarayici-kisit-durum">
+                <span class="durum-rozet rozet-mavi">📁 Politika</span>
+                <span class="durum-metin"><strong>Eklenti / Politika</strong>Yerel AutoConfig + <code>/etc/firefox/policies/policies.json</code> (veya AMO <code>.xpi</code>)</span>
               </div>
             </div>
           </div>
@@ -649,7 +667,7 @@
 
             <div class="arac-cubugu ust-bosluk">
               <button id="btn-tarayici-temizle-hemen" type="button" class="birincil">🧹 Seçili Bilgisayarlarda Tarayıcıyı Temizle</button>
-              <button id="btn-tarayici-eklenti-dagit" type="button" class="ikincil">📦 Onaylı Eklenti Dağıt (.crx)</button>
+              <button id="btn-tarayici-eklenti-dagit" type="button" class="ikincil">📦 Onaylı Eklentiyi Dağıt (Chromium + Firefox)</button>
               <button id="btn-tarayici-portal-ekle" type="button" class="ikincil">⭐ Sık Kullanılanları Yenile</button>
             </div>
           </div>
@@ -1296,7 +1314,7 @@
                   <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://ogretmen.lab:8090/ veya https://..." aria-label="Web adresi">
                 </div>
                 <label class="onay-kutusu"><input id="m3s1-url-otomatik-ac" type="checkbox" checked>
-                  🚀 Gönderince öğrenci ekranlarında tarayıcıyı (<strong>Chromium</strong>) hemen aç</label>
+                  🚀 Gönderince öğrenci ekranlarında tarayıcıyı (<strong>Chromium / Firefox</strong>) hemen aç</label>
                 <div class="dagitim-eylem-satir">
                   <span class="ipucu">Hedef: <code id="m3s1-url-hedef-yol">/home/ogrenci/Masaüstü/Odevler/</code></span>
                   <button id="m3s1-url-gonder" type="button" class="birincil" data-ui-id="M3-S1-B22">🌐 Web Bağlantısını Gönder</button>
@@ -2344,7 +2362,7 @@ sudo bash yedekten-kur.sh</pre>
     </div>
     <div class="ust-bosluk">
       <label class="onay-kutusu"><input id="ssbm-internet-kilitle" type="checkbox" checked> Tarayıcıyı yalnızca öğrenci portalına kilitle (Beyaz Liste + Sınav Modu)</label>
-      <label class="onay-kutusu"><input id="ssbm-tarayicida-ac" type="checkbox" checked> Öğrenci ekranlarında sınav portalını otomatik aç (Chromium)</label>
+      <label class="onay-kutusu"><input id="ssbm-tarayicida-ac" type="checkbox" checked> Öğrenci ekranlarında sınav portalını otomatik aç (Chromium / Firefox)</label>
     </div>
     <div class="pencere-butonlar">
       <button id="ssbm-iptal" value="iptal" class="ikincil" formnovalidate data-ui-id="M3-S3-B41">Vazgeç</button>

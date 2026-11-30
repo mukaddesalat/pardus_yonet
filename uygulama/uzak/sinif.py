@@ -942,7 +942,7 @@ def eklenti_yonet(p: dict | str = "durum") -> dict:
                 pol["ExtensionSettings"].pop(gecko_id, None)
                 if not pol["ExtensionSettings"]:
                     pol.pop("ExtensionSettings", None)
-            for anahtar in ("WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS"):
+            for anahtar in ("WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS", "DisableFirefoxAccounts"):
                 pol.pop(anahtar, None)
             if pol:
                 _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
@@ -1142,6 +1142,8 @@ def internet(p: dict | str = "kisitla") -> dict:
         cr_politika["DnsOverHttpsMode"] = "automatic"
     else:
         cr_politika["DnsOverHttpsMode"] = "off"
+        cr_politika["BrowserSignin"] = 0
+        cr_politika["SyncDisabled"] = True
         if gizli_engelle:
             cr_politika["IncognitoModeAvailability"] = 1
         if kip == "beyaz_liste":
@@ -1165,8 +1167,10 @@ def internet(p: dict | str = "kisitla") -> dict:
     if kip == "acik":
         pol.pop("WebsiteFilter", None)
         pol.pop("DisablePrivateBrowsing", None)
+        pol.pop("DisableFirefoxAccounts", None)
     else:
         pol["DNSOverHTTPS"] = {"Enabled": False}
+        pol["DisableFirefoxAccounts"] = True
         if gizli_engelle:
             pol["DisablePrivateBrowsing"] = True
         else:
@@ -1402,7 +1406,13 @@ def masaustu_url(p: dict | str, url_arg: str | None = None) -> dict:
 
     acildi = False
     if p.get("otomatik_ac") and ortam:
-        tarayici = _arac("chromium") or _arac("chromium-browser") or _arac("xdg-open")
+        tarayici = (
+            _arac("chromium")
+            or _arac("chromium-browser")
+            or _arac("firefox-esr")
+            or _arac("firefox")
+            or _arac("xdg-open")
+        )
         if tarayici:
             try:
                 _arka_planda(_ogrenci_komutu([tarayici, url], ortam))

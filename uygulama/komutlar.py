@@ -474,8 +474,10 @@ def resmi_magaza_katalogu() -> list[dict]:
     return [dict(a) for a in _RESMI_MAGAZA_KATALOGU]
 
 
-async def magaza_katalogu_guncelle() -> dict:
+async def magaza_katalogu_guncelle(yeni_repo_url: str | None = None) -> dict:
     """Uzak Git deposundan (Raw HTTP) en güncel katalog dosyasını sorgular ve yerel önbelleğe kaydeder."""
+    if yeni_repo_url and isinstance(yeni_repo_url, str) and (yeni_repo_url.strip().startswith("http://") or yeni_repo_url.strip().startswith("https://")):
+        veritabani.ayar_yaz("magaza_repo_url", yeni_repo_url.strip())
     repo_url = veritabani.ayar_oku("magaza_repo_url") or VARSAYILAN_MAGAZA_REPO_URL
     loop = asyncio.get_running_loop()
 

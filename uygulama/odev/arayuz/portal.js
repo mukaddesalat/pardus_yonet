@@ -52,7 +52,11 @@ let sinavSayacZamanlayici = null;
 let kalanSaniye = 0;
 let sinavTeslimEdiliyor = false;
 let soruMetinZamanlayici = null;
+let bekleyenKayitBilgisi = null;
 let sonOdakOlayZamani = 0;
+const basarisizCevaplar = new Map();
+let _onayAcik = false;
+let _onayZamanlayici = null;
 
 function goster(bolum) {
   for (const ad of ["giris", "liste", "odev", "sinav-liste", "sinav-ekrani", "sinav-sonuc"]) {
@@ -320,6 +324,10 @@ $("#sekme-sinavlar").addEventListener("click", () => sinavlariYukle(false));
 function sinavDurumunuSifirla() {
   if (sinavSayacZamanlayici) { clearInterval(sinavSayacZamanlayici); sinavSayacZamanlayici = null; }
   if (soruMetinZamanlayici) { clearTimeout(soruMetinZamanlayici); soruMetinZamanlayici = null; }
+  if (_onayZamanlayici) { clearTimeout(_onayZamanlayici); _onayZamanlayici = null; }
+  _onayAcik = false;
+  bekleyenKayitBilgisi = null;
+  basarisizCevaplar.clear();
   aktifSinav = null;
   aktifSinavOturum = null;
   aktifSorular = [];
@@ -425,15 +433,17 @@ async function sinavAc(sinavId) {
   sinavSorusuCiz(0);
 }
 
-function sinavSayaciBaslat() {
+function sinavSayaciGuncelle() {
   const gosterge = $("#s-sayac");
-  const guncelle = () => {
-    const dk = Math.floor(kalanSaniye / 60);
-    const sn = kalanSaniye % 60;
-    gosterge.textContent = `${String(dk).padStart(2, "0")}:${String(sn).padStart(2, "0")}`;
-    gosterge.classList.toggle("sayac-uyari", kalanSaniye <= 120);
-  };
-  guncelle();
+  const guvenliKalan = Math.max(0, Math.floor(Number(kalanSaniye) || 0));
+  const dk = Math.floor(guvenliKalan / 60);
+  const sn = guvenliKalan % 60;
+  gosterge.textContent = `${String(dk).padStart(2, "0")}:${String(sn).padStart(2, "0")}`;
+  gosterge.classList.toggle("sayac-uyari", guvenliKalan <= 120);
+}
+
+function sinavSayaciBaslat() {
+  sinavSayaciGuncelle();
   sinavSayacZamanlayici = setInterval(() => {
     if (kalanSaniye <= 0) {
       clearInterval(sinavSayacZamanlayici);
@@ -442,7 +452,7 @@ function sinavSayaciBaslat() {
       return;
     }
     kalanSaniye -= 1;
-    guncelle();
+    sinavSayaciGuncelle();
   }, 1000);
 }
 
@@ -473,16 +483,15 @@ function sinavHaritasiCiz() {
   });
 }
 
-let bekleyenKayitBilgisi = null;
-
 function bekleyenKaydiGonder() {
   if (soruMetinZamanlayici && bekleyenKayitBilgisi) {
     clearTimeout(soruMetinZamanlayici);
     soruMetinZamanlayici = null;
     const { soruId, deger } = bekleyenKayitBilgisi;
     bekleyenKayitBilgisi = null;
-    cevabiSunucuyaYaz(soruId, deger);
+    return cevabiSunucuyaYaz(soruId, deger);
   }
+  return Promise.resolve();
 }
 
 function soruDegistir(yeniIdx) {
@@ -491,21 +500,63 @@ function soruDegistir(yeniIdx) {
   sinavSorusuCiz(yeniIdx);
 }
 
+async function _tekCevapGonder(soruId, deger) {
+  if (!aktifSinavOturum) return false;
+  const yanit = await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/cevap`, "PUT", {
+    soru_id: soruId,
+    cevap: deger,
+  });
+  basarisizCevaplar.delete(soruId);
+  if (Number.isFinite(yanit?.kalan_sn) && Math.abs(yanit.kalan_sn - kalanSaniye) > 3) {
+    kalanSaniye = Math.max(0, Math.floor(yanit.kalan_sn));
+    sinavSayaciGuncelle();
+  }
+  return true;
+}
+
+async function basarisizCevaplariGonder() {
+  if (!aktifSinavOturum || basarisizCevaplar.size === 0) return true;
+  for (const [soruId, deger] of [...basarisizCevaplar.entries()]) {
+    try {
+      await _tekCevapGonder(soruId, deger);
+    } catch (hata) {
+      if (hata.durum === 409 && aktifSinav) {
+        basarisizCevaplar.clear();
+        bilgi(hata.message);
+        await sinavAc(aktifSinav.id);
+        return false;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
 async function cevabiSunucuyaYaz(soruId, deger) {
   if (!aktifSinavOturum) return;
   $("#s-kayit-durum").textContent = "Kaydediliyor…";
+  basarisizCevaplar.delete(soruId);
   try {
-    await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/cevap`, "PUT", {
-      soru_id: soruId,
-      cevap: deger,
-    });
-    $("#s-kayit-durum").textContent = "✓ Kaydedildi";
+    await _tekCevapGonder(soruId, deger);
+    if (basarisizCevaplar.size > 0) {
+      await basarisizCevaplariGonder();
+    }
+    $("#s-kayit-durum").textContent = basarisizCevaplar.size > 0 ? "⚠ Kayıt hatası" : "✓ Kaydedildi";
   } catch (hata) {
-    $("#s-kayit-durum").textContent = "⚠ Kayıt hatası";
     if (hata.durum === 409 && aktifSinav) {
+      basarisizCevaplar.clear();
+      $("#s-kayit-durum").textContent = "⚠ Kayıt hatası";
       bilgi(hata.message);
       await sinavAc(aktifSinav.id);
+      return;
     }
+    if (aktifSinavOturum) {
+      const guncelDeger = Object.prototype.hasOwnProperty.call(aktifCevaplar, soruId)
+        ? aktifCevaplar[soruId]
+        : deger;
+      basarisizCevaplar.set(soruId, guncelDeger);
+    }
+    $("#s-kayit-durum").textContent = "⚠ Kayıt hatası";
   }
 }
 
@@ -695,17 +746,38 @@ $("#ss-listeye-don").addEventListener("click", () => sinavlariYukle(false));
 
 async function sinaviTeslimEt(otomatik = false) {
   if (!aktifSinavOturum || sinavTeslimEdiliyor) return;
-  bekleyenKaydiGonder();
+  await bekleyenKaydiGonder();
   if (!otomatik) {
     const bosSay = aktifSorular.filter((q) => !soruCevapliMi(q)).length;
     const onayMetni = bosSay > 0
       ? `${bosSay} sorunuz henüz boş görünüyor. Yine de sınavı bitirip teslim etmek istiyor musunuz?`
       : "Sınavı bitirip cevaplarınızı teslim etmek istediğinize emin misiniz?";
-    if (!window.confirm(onayMetni)) return;
+    if (_onayZamanlayici) { clearTimeout(_onayZamanlayici); _onayZamanlayici = null; }
+    _onayAcik = true;
+    let onay = false;
+    try {
+      onay = window.confirm(onayMetni);
+    } finally {
+      _onayZamanlayici = setTimeout(() => {
+        _onayAcik = false;
+        _onayZamanlayici = null;
+      }, 150);
+    }
+    if (!onay) return;
   }
   sinavTeslimEdiliyor = true;
   $("#s-teslim").disabled = true;
   try {
+    if (basarisizCevaplar.size > 0) {
+      const basarili = await basarisizCevaplariGonder();
+      if (!basarili && !aktifSinavOturum) return;
+      if (!basarili && !otomatik) {
+        sinavTeslimEdiliyor = false;
+        $("#s-teslim").disabled = false;
+        bilgi("Kaydedilemeyen cevaplarınız gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.");
+        return;
+      }
+    }
     const sonuc = await sinavApi(`/api/sinav-oturum/${aktifSinavOturum}/teslim`, "POST", {});
     sinavDurumunuSifirla();
     sinavSonucuGoster(sonuc);
@@ -733,6 +805,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) odakKaybiBildir("sekme_gizlendi", "Sekme gizlendi");
 });
 window.addEventListener("blur", () => {
+  if (_onayAcik) return;
   odakKaybiBildir("odak_kaybi", "Pencere odağı kaybedildi");
 });
 

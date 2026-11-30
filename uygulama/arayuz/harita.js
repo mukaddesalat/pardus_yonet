@@ -218,6 +218,11 @@ const SinifHaritasi = {
       this.yukle();
     }
 
+    const aktifEl = document.activeElement;
+    const odakCihazId = (aktifEl && this.kap.contains(aktifEl) && aktifEl.classList.contains("harita-pc"))
+      ? aktifEl.getAttribute("data-cihaz-id")
+      : null;
+
     const lab = this.aktifLab();
     const cihazlar = this._labCihazlari();
     const duzen = this.duzenler[lab] || {};
@@ -304,6 +309,10 @@ const SinifHaritasi = {
         class: `harita-pc ton-${d.ton}${secili ? " secili" : ""}${c.korunan ? " korunan" : ""}`,
         "data-cihaz-id": c.id,
         title: `${c.ad} (${c.ip}) — ${d.ad}`,
+        tabindex: this.duzenlemeModu ? "-1" : "0",
+        role: "button",
+        "aria-pressed": secili ? "true" : "false",
+        "aria-label": `${c.ad} (${c.ip}) — ${d.ad}`,
       });
       kart.style.left = `${pos.x}px`;
       kart.style.top = `${pos.y}px`;
@@ -345,6 +354,15 @@ const SinifHaritasi = {
           Secim.sec(c.id, !Secim.kume.has(c.id));
           Secim.bildir();
         });
+        kart.addEventListener("keydown", (ev) => {
+          if (this.duzenlemeModu || ev.target.closest("button")) return;
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            if (c.korunan) return;
+            Secim.sec(c.id, !Secim.kume.has(c.id));
+            Secim.bildir();
+          }
+        });
         kart.addEventListener("dblclick", (ev) => {
           if (!ev.target.closest("button")) cihazOzetPenceresi(c);
         });
@@ -360,6 +378,11 @@ const SinifHaritasi = {
 
     const sarici = el("div", { class: "sinif-harita-sarici" }, tuval);
     this.kap.replaceChildren(aracCubugu, sarici);
+
+    if (odakCihazId && !this.duzenlemeModu) {
+      const odakKart = kartElemanlari.find((item) => String(item.cihaz.id) === odakCihazId);
+      if (odakKart) odakKart.kart.focus({ preventScroll: true });
+    }
   },
 
   _surukleBagla(eleman, tuval, onBitis, maxX, maxY) {

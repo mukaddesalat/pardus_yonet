@@ -22,6 +22,7 @@ ISLEMLER = {
     "veyon_oku": "Veyon sürümü ve bağlantı denetimi",
     "gorunum": "Görünüm ve giriş",
     "guc": "Güç işlemleri",
+    "parola_degistir": "Toplu parola değiştirme",
     "sinif": "Sınıf yönetimi işlemleri",
     "komut": "Uzak SSH komutu gönderme",
     "cikar": "Envanterden çıkarma",

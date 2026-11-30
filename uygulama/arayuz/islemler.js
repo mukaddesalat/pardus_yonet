@@ -71,37 +71,86 @@ const m2s1 = {
       });
     }
 
-    /* Chromium Kısıtlama Düğmeleri */
+    /* Tarayıcı Alt Sekmeleri (Chromium / Firefox) */
+    const tarayiciSekmeler = $$("#m2s1-panel-tarayici [data-tarayici-sekme]");
+    const tarayiciPaneller = $$("#m2s1-panel-tarayici [data-tarayici-panel]");
+    const tarayiciSekmeSec = (hedefAdi, odakla = false) => {
+      for (const s of tarayiciSekmeler) {
+        const secili = s.dataset.tarayiciSekme === hedefAdi;
+        s.classList.toggle("aktif", secili);
+        s.setAttribute("aria-selected", secili ? "true" : "false");
+        if (secili && odakla) s.focus();
+      }
+      for (const p of tarayiciPaneller) {
+        p.hidden = p.dataset.tarayiciPanel !== hedefAdi;
+      }
+    };
+    tarayiciSekmeler.forEach((sekme, idx) => {
+      sekme.addEventListener("click", () => tarayiciSekmeSec(sekme.dataset.tarayiciSekme));
+      sekme.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const yon = e.key === "ArrowRight" ? 1 : -1;
+        const sonraki = tarayiciSekmeler[(idx + yon + tarayiciSekmeler.length) % tarayiciSekmeler.length];
+        if (sonraki) tarayiciSekmeSec(sonraki.dataset.tarayiciSekme, true);
+      });
+    });
+
+    const tarayiciHedefleri = () => Secim.liste().length
+      ? Secim.liste()
+      : Veri.cihazlar.filter((c) => labKapsami(c) && !c.korunan).map((c) => c.id);
+
+    /* Tarayıcı Kısıtlama Düğmeleri (Chromium + Firefox) */
     const btnKisit = $("#btn-tarayici-kisit-toggle");
     const btnSerbest = $("#btn-tarayici-serbest-yap");
     if (btnKisit) {
       btnKisit.addEventListener("click", async () => {
-        const hedefler = Secim.liste().length ? Secim.liste() : Veri.cihazlar.filter((c) => labKapsami(c) && !c.korunan).map((c) => c.id);
+        const hedefler = tarayiciHedefleri();
         const onay = await onayIste({
-          islem: "temizlik",
+          islem: "sinif",
           cihazlar: hedefler,
-          baslik: "🔒 Chromium Kısıtlamalarını Uygula",
-          aciklama: "Seçili bilgisayarlarda kişisel hesap açma (Google Sync), harici eklenti kurulumu ve gizli mod engellenecektir. Geliştirici araçları (F12) ve Okul Kısayolları korunur.",
+          baslik: "🔒 Tarayıcı Kısıtlamalarını Uygula (Chromium + Firefox)",
+          aciklama: "Seçili bilgisayarlarda hem Chromium hem Firefox için kişisel hesap/eşitleme, VPN/proxy erişimi ve gizli pencere engellenecektir. Geliştirici araçları (F12) ve Okul Kısayolları korunur.",
           baslatMetni: "Kısıtlamaları Uygula",
         });
         if (onay) {
-          bildir(`🔒 ${hedefler.length} bilgisayarda Chromium güvenlik ilkeleri uygulandı.`, false);
+          await isBaslat("/api/internet/uygula", {
+            cihazlar: onay,
+            kip: "kara_liste",
+            profil_adi: "Tarayıcı Güvenlik İlkeleri (Chromium + Firefox)",
+            kategoriler: ["proxy_vpn"],
+            ek_engelli: [],
+            ek_izinli: [],
+            gizli_sekme_engelle: true,
+            sinav_modu: false,
+            ayarlari_kaydet: false,
+          });
         }
       });
     }
     if (btnSerbest) {
       btnSerbest.addEventListener("click", async () => {
-        const hedefler = Secim.liste().length ? Secim.liste() : Veri.cihazlar.filter((c) => labKapsami(c) && !c.korunan).map((c) => c.id);
+        const hedefler = tarayiciHedefleri();
         const onay = await onayIste({
-          islem: "temizlik",
+          islem: "sinif",
           cihazlar: hedefler,
-          baslik: "🔓 Chromium Kısıtlamalarını Kaldır (Serbest Mod)",
-          aciklama: "Seçili bilgisayarlarda tüm tarayıcı kısıtlamaları geçici olarak kaldırılacaktır.",
+          baslik: "🔓 Tarayıcı Kısıtlamalarını Kaldır (Serbest Mod)",
+          aciklama: "Seçili bilgisayarlarda Chromium ve Firefox üzerindeki tüm tarayıcı kısıtlamaları geçici olarak kaldırılacaktır.",
           yikici: false,
           baslatMetni: "Kısıtları Kaldır",
         });
         if (onay) {
-          bildir(`🔓 ${hedefler.length} bilgisayarda Chromium serbest moda alındı.`, false);
+          await isBaslat("/api/internet/uygula", {
+            cihazlar: onay,
+            kip: "acik",
+            profil_adi: "Serbest",
+            kategoriler: [],
+            ek_engelli: [],
+            ek_izinli: [],
+            gizli_sekme_engelle: false,
+            sinav_modu: false,
+            ayarlari_kaydet: false,
+          });
         }
       });
     }
@@ -110,7 +159,7 @@ const m2s1 = {
     const btnTarTemizle = $("#btn-tarayici-temizle-hemen");
     if (btnTarTemizle) {
       btnTarTemizle.addEventListener("click", async () => {
-        const hedefler = Secim.liste().length ? Secim.liste() : Veri.cihazlar.filter((c) => labKapsami(c) && !c.korunan).map((c) => c.id);
+        const hedefler = tarayiciHedefleri();
         if (!hedefler.length) {
           bildir("Lütfen işlem yapılacak bilgisayarları seçin.", true);
           return;
@@ -121,20 +170,72 @@ const m2s1 = {
         if ($("#chk-tar-oturum") && $("#chk-tar-oturum").checked) secenekler.push("Açık Oturumlar ve Çerezler");
         if ($("#chk-tar-eklenti") && $("#chk-tar-eklenti").checked) secenekler.push("Onaysız Eklentiler");
         if ($("#chk-tar-yerimi") && $("#chk-tar-yerimi").checked) secenekler.push("Kişisel Yer İmleri");
+        if (!secenekler.length) {
+          bildir("Lütfen temizlenecek en az bir tarayıcı verisi seçin.", true);
+          return;
+        }
 
         const onay = await onayIste({
           islem: "temizlik",
           cihazlar: hedefler,
-          baslik: "🧹 Güvenli Tarayıcı Temizliği",
-          aciklama: `Seçili ${hedefler.length} bilgisayarda Chromium profili bozulmadan şu öğeler temizlenecek: ${secenekler.join(", ")}.`,
+          baslik: "🧹 Güvenli Tarayıcı Temizliği (Chromium + Firefox)",
+          aciklama: `Seçili ${hedefler.length} bilgisayarda Chromium ve Firefox profilleri bozulmadan şu öğeler temizlenecek: ${secenekler.join(", ")}.`,
           uyarilar: [
-            "Chromium kullanıcı profili ve Okul Sık Kullanılanları (Ödev Portalı) korunur.",
-            "Kişisel oturumlar ve geçici veriler sıfırlanır."
+            "Chromium ve Firefox kullanıcı profilleri ile Okul Sık Kullanılanları (Ödev Portalı) korunur.",
+            "Kişisel oturumlar ve geçici veriler sıfırlanır; tarayıcısı açık olan bilgisayarlar atlanır."
           ],
           baslatMetni: "Temizliği Başlat",
         });
         if (onay) {
-          bildir(`🧹 ${hedefler.length} bilgisayarda tarayıcı temizliği tamamlandı.`, false);
+          await isBaslat("/api/temizlik/uygula", {
+            cihazlar: onay,
+            kapsam: "alanlar",
+            alanlar: ["tarayici"],
+            istisnalar: {},
+            oturumlari_kapat: false,
+            onay: true,
+            odev_koru: true,
+          });
+        }
+      });
+    }
+
+    const btnTarEklenti = $("#btn-tarayici-eklenti-dagit");
+    if (btnTarEklenti) {
+      btnTarEklenti.addEventListener("click", async () => {
+        const hedefler = tarayiciHedefleri();
+        const onay = await onayIste({
+          islem: "sinif",
+          cihazlar: hedefler,
+          baslik: "📦 Onaylı Koruma Eklentisini Dağıt",
+          aciklama: "Seçili bilgisayarlarda Chromium ve Firefox-ESR için resmi Lab Kaptanı koruma eklentisi kurulacaktır.",
+          baslatMetni: "Eklentiyi Dağıt",
+        });
+        if (onay) {
+          await isBaslat("/api/internet/eklenti", { cihazlar: onay, eylem: "kur" });
+        }
+      });
+    }
+
+    const btnTarPortal = $("#btn-tarayici-portal-ekle");
+    if (btnTarPortal) {
+      btnTarPortal.addEventListener("click", async () => {
+        const hedefler = tarayiciHedefleri();
+        const onay = await onayIste({
+          islem: "sinif",
+          cihazlar: hedefler,
+          baslik: "⭐ Okul Kısayollarını Yenile",
+          aciklama: "Seçili bilgisayarlarda Ödev ve Sınav Portalı masaüstü/tarayıcı kısayolu yenilenecektir.",
+          baslatMetni: "Kısayolları Yenile",
+        });
+        if (onay) {
+          await isBaslat("/api/sinif/masaustu-url", {
+            cihazlar: onay,
+            baslik: "Ödev ve Sınav Portalı",
+            url: `${location.protocol}//${location.hostname || "ogretmen.lab"}:8090/`,
+            otomatik_ac: false,
+            klasor: "Okul Kisayollari",
+          });
         }
       });
     }
@@ -1558,7 +1659,9 @@ const m2s6 = {
 
         let yanit;
         try {
-          yanit = await api("/api/magaza/guncelle", null, "POST");
+          let kayitliUrl = "";
+          try { kayitliUrl = (localStorage.getItem("psy_magaza_repo_url") || "").trim(); } catch (_) { /* depolama yok */ }
+          yanit = await api("/api/magaza/guncelle", kayitliUrl ? { repo_url: kayitliUrl } : {});
         } catch (hata) {
           akisYaz(`❌ Depo bağlantı hatası: ${hata.message}`, "hata");
           bildir(hata.message, true);
@@ -1619,6 +1722,13 @@ const m2s6 = {
     if (btnMagazaDepoKapat && depoKutu) {
       btnMagazaDepoKapat.addEventListener("click", () => { depoKutu.hidden = true; });
     }
+    const depoUrlGirdi = $("#m2s6-depo-url");
+    if (depoUrlGirdi) {
+      try {
+        const kayitliUrl = localStorage.getItem("psy_magaza_repo_url");
+        if (kayitliUrl) depoUrlGirdi.value = kayitliUrl;
+      } catch (_) { /* depolama yok */ }
+    }
     const btnMagazaDepoKaydet = $("#btn-magaza-depo-kaydet");
     if (btnMagazaDepoKaydet) {
       btnMagazaDepoKaydet.addEventListener("click", () => {
@@ -1636,12 +1746,38 @@ const m2s6 = {
       btnMagazaIceAktar.addEventListener("click", () => {
         const inp = document.createElement("input");
         inp.type = "file";
-        inp.accept = ".json,.yaml,.yml";
-        inp.onchange = (e) => {
+        inp.accept = ".json";
+        inp.onchange = async (e) => {
           const f = e.target.files && e.target.files[0];
-          if (f) {
-            bildir(`“${f.name}” paketi incelendi ve yerel kataloğa eklendi.`);
-            this.sekmeSec("katalog");
+          if (!f) return;
+          try {
+            const metin = await f.text();
+            const veri = JSON.parse(metin);
+            const liste = Array.isArray(veri) ? veri : (veri && typeof veri === "object" ? [veri] : []);
+            let eklenen = 0;
+            for (const oge of liste) {
+              if (!oge || typeof oge !== "object") continue;
+              const ad = String(oge.ad || oge.baslik || "").trim();
+              const komut = String(oge.komut || oge.betik || "").trim();
+              if (!ad || !komut) continue;
+              await api("/api/komutlar", {
+                ad,
+                komut,
+                kategori: String(oge.kategori || "Özel"),
+                aciklama: String(oge.aciklama || oge.ozet || ""),
+                sudo: Boolean(oge.sudo ?? true),
+              });
+              eklenen += 1;
+            }
+            if (!eklenen) {
+              bildir("Geçerli komut kaydı bulunamadı", true);
+              return;
+            }
+            await this.kutuphaneYukle();
+            bildir(`${eklenen} komut yerel kütüphaneye aktarıldı.`);
+            this.sekmeSec("serbest");
+          } catch (hata) {
+            bildir(hata.message || "JSON dosyası okunamadı", true);
           }
         };
         inp.click();

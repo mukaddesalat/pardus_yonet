@@ -32,10 +32,12 @@ def _gecici_dosya_aktar(istemci, ham_veri: bytes, on_ek: str) -> str | None:
             pass
     if hasattr(istemci, "exec_command"):
         try:
-            kod_k, _, _ = ssh_araclari.komut(
-                istemci, f"cat > {shlex.quote(gecici_yol)}", girdi=ham_veri, zaman=120
-            )
-            if kod_k == 0:
+            stdin, stdout, stderr = istemci.exec_command(f"cat > {shlex.quote(gecici_yol)}", timeout=120)
+            stdin.write(ham_veri)
+            stdin.flush()
+            stdin.channel.shutdown_write()
+            rc = stdout.channel.recv_exit_status()
+            if rc == 0:
                 return gecici_yol
         except Exception:
             pass
@@ -61,6 +63,15 @@ async def sinif_isi(is_id: str, cihaz_idler: list[str], kip_veya_parametre: str 
             iptal = parametre_veya_iptal
     if iptal is None:
         iptal = asyncio.Event()
+    
+    # Base64 memory spike fix: decode icerik_b64 ONCE at the start of sinif_isi() if present
+    if parametre.get("kip") == "masaustu_dosya" and parametre.get("icerik_b64") and "_ham_dosya" not in parametre:
+        try:
+            ham_veri_tek = base64.b64decode(parametre.get("icerik_b64") or "", validate=True)
+            parametre = {**parametre, "_ham_dosya": ham_veri_tek}
+        except Exception:
+            pass
+
     if parametre.get("kip") == "eklenti" and parametre.get("eylem") == "kur" and "_eklenti_arsiv" not in parametre:
         arsiv_bayt, meta = await asyncio.to_thread(paketle.eklenti_arsivi_uret, ayarlar.VERI_DIZINI)
         parametre["_eklenti_arsiv"] = arsiv_bayt
@@ -106,9 +117,11 @@ def _calistir_tek(is_id: str, cihaz: dict, parametre: dict) -> None:
         }
         zaman_asimi = 30
         gecici_yol = None
-        if parametre_gonder.get("kip") == "masaustu_dosya" and parametre_gonder.get("icerik_b64"):
+        if parametre_gonder.get("kip") == "masaustu_dosya" and (parametre_gonder.get("_ham_dosya") or parametre_gonder.get("icerik_b64")):
             try:
-                ham_veri = base64.b64decode(parametre_gonder.get("icerik_b64") or "", validate=True)
+                ham_veri = parametre_gonder.get("_ham_dosya")
+                if ham_veri is None:
+                    ham_veri = base64.b64decode(parametre_gonder.get("icerik_b64") or "", validate=True)
             except Exception:
                 veritabani.hedef_guncelle(is_id, ip, "basarisiz", "uygulama",
                                           f"{ad} — Dosya verisi çözümlenemedi", {**veri, "ulasildi": True})
@@ -118,7 +131,7 @@ def _calistir_tek(is_id: str, cihaz: dict, parametre: dict) -> None:
                                       f"{ad} — dosya aktarılıyor ({kb} KB)", veri)
             gecici_yol = _gecici_dosya_aktar(istemci, ham_veri, "psy-dosya")
             if gecici_yol:
-                parametre_gonder = {k: v for k, v in parametre_gonder.items() if k != "icerik_b64"}
+                parametre_gonder = {k: v for k, v in parametre_gonder.items() if k not in ("icerik_b64", "_ham_dosya")}
                 parametre_gonder["gecici_yol"] = gecici_yol
                 zaman_asimi = 120
         elif parametre_gonder.get("kip") == "eklenti" and parametre_gonder.get("eylem") == "kur":
@@ -140,7 +153,7 @@ def _calistir_tek(is_id: str, cihaz: dict, parametre: dict) -> None:
         finally:
             if gecici_yol and hasattr(istemci, "exec_command"):
                 try:
-                    ssh_araclari.komut(istemci, f"rm -f {shlex.quote(gecici_yol)}", zaman=5)
+                    ssh_araclari.komut(istemci, ["rm", "-f", gecici_yol], zaman=5)
                 except Exception:
                     pass
         if "hata" in sonuc:

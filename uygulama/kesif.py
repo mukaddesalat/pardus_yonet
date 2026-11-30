@@ -103,15 +103,22 @@ async def kesif_isi(is_id: str, adresler: list[str], port: int,
 
 def bulunanlar() -> list[dict]:
     satirlar = []
-    for s in veritabani.sorgula("SELECT * FROM bulunan"):
-        b = dict(s)
+    cihazlar = {
+        (c["ip"], c["ssh_port"]): dict(c)
+        for c in veritabani.sorgula("SELECT id, etiket, hostname, ip, ssh_port, parmak_izi FROM cihaz")
+    }
+    ham_bulunan = [dict(s) for s in veritabani.sorgula("SELECT * FROM bulunan")]
+    parmak_sayilari: dict[str, int] = {}
+    for s in ham_bulunan:
+        pm = s.get("parmak_izi")
+        if pm is not None:
+            parmak_sayilari[pm] = parmak_sayilari.get(pm, 0) + 1
+    for b in ham_bulunan:
         b.pop("anahtar_b64", None)
-        kayit = veritabani.tek("SELECT id, etiket, hostname, ip, parmak_izi FROM cihaz "
-                               "WHERE ip=? AND ssh_port=?", (b["ip"], b["ssh_port"]))
+        kayit = cihazlar.get((b["ip"], b["ssh_port"]))
         b["envanter_id"] = kayit["id"] if kayit else None
         b["kimlik_farkli"] = bool(kayit and kayit["parmak_izi"] and kayit["parmak_izi"] != b["parmak_izi"])
-        b["ayni_kimlikli"] = veritabani.tek(
-            "SELECT COUNT(*) AS n FROM bulunan WHERE parmak_izi=?", (b["parmak_izi"],))["n"]
+        b["ayni_kimlikli"] = parmak_sayilari.get(b["parmak_izi"], 0) if b["parmak_izi"] is not None else 0
         satirlar.append(b)
     return sorted(satirlar, key=lambda b: (ipaddress.ip_address(b["ip"]), b["ssh_port"]))
 
