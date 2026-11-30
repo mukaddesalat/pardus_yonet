@@ -1,17 +1,11 @@
-# Pardus Sınıf Yönetimi — Komut Mağazası (Topluluk Deposu)
+# Lab Kaptanı — Yerleşik Çevrimdışı Mağaza Kataloğu
 
-Bu depo, **Lab Kaptanı (Pardus Sınıf Yönetimi)** uygulaması için öğretmenler tarafından hazırlanan hazır sınıf yönetim araçlarını ve bash betiklerini barındırır.
+Bu klasör, **Lab Kaptanı (Pardus Sınıf Yönetimi)** ana uygulamasının ilk kurulumunda ve internetsiz okul ortamlarında çevrimdışı çalışabilmesi için sağlanan yerleşik `katalog.json` kopyasını içerir.
 
-## 🤝 Katkıda Bulunma Rehberi (Öğretmenler İçin)
-Öğretmenlerin katkı sağlaması için karmaşık dijital imza süreçlerine **gerek yoktur**.
+> [!IMPORTANT]
+> **Komut Mağazası Araçları ve Shell Betikleri Bu Depoda Yer Almaz.**
+> Mağaza araçlarının geliştirilmesi, kaynak shell betikleri (`betik.sh`) ve parametre şemaları (`arac.json`) bağımsız resmi topluluk deposunda barındırılır:
+> 🌐 **Resmi Mağaza Deposu:** [https://github.com/mukaddesalat/pardus_yonet_magaza](https://github.com/mukaddesalat/pardus_yonet_magaza)
+> 📦 **Katalog Ham Bağlantısı:** `https://raw.githubusercontent.com/mukaddesalat/pardus_yonet_magaza/main/katalog.json`
 
-1. Bu depoyu çatallayın (Fork) veya doğrudan bir dal (branch) açın.
-2. `araclar/<arac-id>/` klasörü oluşturun:
-   - `arac.json` (veya `arac.yaml`): Aracın adı, açıklaması, parametreleri ve kategorisi.
-   - `betik.sh`: Pardus bilgisayarlarında çalıştırılacak shell betiği.
-3. Bir Pull Request (PR) gönderin. Depo yöneticisi güvenlik kontrolünü yapıp birleştirdiğinde, tüm okullardaki Lab Kaptanı uygulamaları tek tıkla aracı indirip kullanabilir!
-
-## 📦 Katalog Dosyası
-Okullardaki Lab Kaptanı uygulaması, tüm depoyu klonlamadan doğrudan bu depodaki `katalog.json` dosyasını HTTP GET ile çeker.
-URL: `https://raw.githubusercontent.com/mukaddesalat/pardus_yonet_magaza/main/katalog.json`
-
+Öğretmenler Lab Kaptanı arayüzündeki **"Kataloğu Güncelle"** düğmesine bastığında veya arka planda katalog yenilendiğinde, en güncel araçlar doğrudan yukarıdaki depodan HTTP GET ile çekilerek yerel SQLite ve önbelleğe kaydedilir.
