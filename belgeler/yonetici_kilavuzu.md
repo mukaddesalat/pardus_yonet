@@ -1,14 +1,14 @@
 # Lab Kaptanı (Pardus Sınıf Yönetimi) — Yönetici Kılavuzu
 
 Sistem yöneticileri için kurulum, mimari, veri konumları, güvenlik modeli ve kurtarma.
-Sürüm 0.9.0.
+Sürüm 0.10.0.
 
 ## Kurulum
 
 Öğretmen bilgisayarında (Pardus 23 EDU) tek komut yeterlidir:
 
 ```bash
-sudo dpkg -i pardus-sinif-yonetimi_0.9.0_amd64.deb
+sudo dpkg -i pardus-sinif-yonetimi_0.10.0_amd64.deb
 ```
 
 Paket kendi Python çalışma ortamını ve tüm kütüphaneleri içerir; kurulum
