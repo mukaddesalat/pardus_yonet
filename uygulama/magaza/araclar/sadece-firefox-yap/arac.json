@@ -1,0 +1,26 @@
+{
+  "id": "sadece-firefox-yap",
+  "ad": "Tekil Tarayıcı: Sadece Firefox Bırak ve Varsayılan Yap",
+  "kategori": "bakim",
+  "risk": "yikici",
+  "ozet": "Bilgisayardaki Chromium, Chrome, Brave, Edge vb. harici tüm tarayıcıları kaldırır; Firefox'u (ESR) kurup sistem ve masaüstü genelinde varsayılan tarayıcı yapar.",
+  "yazar": "Pardus Lab Topluluğu",
+  "surum": "1.0.0",
+  "sudo": true,
+  "parametreler": [
+    {
+      "ad": "artiklari_temizle",
+      "etiket": "Eski tarayıcı profil ve önbellek artıklarını temizle",
+      "tip": "onay",
+      "varsayilan": true,
+      "aciklama": "/home/* altındaki .config/chromium, .cache/chromium, .config/google-chrome vb. artık dizinleri silerek diskte yer açar (Firefox profili korunur)."
+    },
+    {
+      "ad": "masaustu_kisayol",
+      "etiket": "Masaüstüne Firefox kısayolu ekle",
+      "tip": "onay",
+      "varsayilan": true,
+      "aciklama": "Öğrenci masaüstündeki eski tarayıcı simgelerini kaldırıp Firefox kısayolunu yerleştirir."
+    }
+  ]
+}

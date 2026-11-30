@@ -1228,6 +1228,49 @@
       sudo: true,
       parametreler: [],
     },
+    {
+      id: "sadece-firefox-yap",
+      ad: "Tekil Tarayıcı: Sadece Firefox Bırak ve Varsayılan Yap",
+      kategori: "bakim",
+      risk: "yikici",
+      ozet: "Bilgisayardaki Chromium, Chrome, Brave, Edge vb. harici tüm tarayıcıları kaldırır; Firefox'u (ESR) kurup sistem ve masaüstü genelinde varsayılan tarayıcı yapar.",
+      yazar: "Pardus Lab Topluluğu",
+      surum: "1.0.0",
+      sudo: true,
+      parametreler: [
+        { ad: "artiklari_temizle", etiket: "Eski tarayıcı profil ve önbellek artıklarını temizle", tip: "onay", varsayilan: true, aciklama: "Chromium, Chrome vb. artık profil ve önbellek klasörlerini temizler (Firefox profili korunur)." },
+        { ad: "masaustu_kisayol", etiket: "Masaüstüne Firefox kısayolu ekle", tip: "onay", varsayilan: true, aciklama: "Masaüstündeki diğer tarayıcı simgelerini kaldırıp Firefox kısayolunu yerleştirir." },
+      ],
+    },
+    {
+      id: "firefox-ve-chromium-yap",
+      ad: "Çift Tarayıcı: Firefox ve Chromium Bırak, Diğerlerini Temizle",
+      kategori: "bakim",
+      risk: "yikici",
+      ozet: "Sistemde yalnızca onaylı Firefox ve Chromium tarayıcılarını tutar (eksikse kurar); Chrome, Brave, Edge vb. diğer harici tarayıcıları ve kalıntılarını temizler.",
+      yazar: "Pardus Lab Topluluğu",
+      surum: "1.0.0",
+      sudo: true,
+      parametreler: [
+        { ad: "oncelikli_varsayilan", etiket: "Birincil Varsayılan Tarayıcı", tip: "secim", secenekler: ["firefox", "chromium"], varsayilan: "firefox", zorunlu: true, aciklama: "Web bağlantılarına tıklandığında öncelikli olarak açılacak varsayılan tarayıcıyı belirler." },
+        { ad: "artiklari_temizle", etiket: "Desteklenmeyen tarayıcı artıklarını temizle", tip: "onay", varsayilan: true, aciklama: "Desteklenmeyen tarayıcıların profil ve önbellek dizinlerini siler (Firefox ve Chromium profilleri korunur)." },
+        { ad: "masaustu_kisayol", etiket: "Masaüstüne her iki tarayıcının kısayolunu ekle", tip: "onay", varsayilan: true, aciklama: "Öğrenci masaüstüne hem Firefox hem de Chromium kısayollarını yerleştirir." },
+      ],
+    },
+    {
+      id: "tum-paketleri-guncelle",
+      ad: "Sistemi ve Tüm Paketleri Güncelle (APT Full Upgrade)",
+      kategori: "paket",
+      risk: "degisiklik",
+      ozet: "Pardus ve Debian depolarındaki paket listelerini günceller (apt-get update) ve tüm paketleri tam yükseltir (apt-get full-upgrade); gereksiz bağımlılıkları temizler.",
+      yazar: "Pardus Lab Topluluğu",
+      surum: "1.1.0",
+      sudo: true,
+      parametreler: [
+        { ad: "autoremove", etiket: "Gereksiz Bağımlılıkları ve Eski Çekirdekleri Temizle (autoremove --purge)", tip: "onay", varsayilan: true, aciklama: "Güncelleme sonrası ihtiyaç duyulmayan paketleri ve eski çekirdek kalıntılarını kaldırır." },
+        { ad: "clean", etiket: "İndirilen Paket Önbelleğini Temizle (apt-get clean)", tip: "onay", varsayilan: true, aciklama: "/var/cache/apt/archives altındaki geçici .deb dosyalarını siler." },
+      ],
+    },
   ];
 
   yol("GET", "/api/magaza/katalog", () => demoMagazaKatalogu);

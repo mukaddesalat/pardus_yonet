@@ -70,6 +70,28 @@ Her aracın davranışını, yetki seviyesini ve kullanıcıdan alınacak parame
 
 ---
 
+## 📦 Yerleşik ve Resmi Araç Kataloğu (13 Temel Paket)
+
+Lab Kaptanı, kurulumla birlikte sistem yöneticileri ve öğretmenler için en sık ihtiyaç duyulan 13 hazır yönetim aracını dahili katalog olarak sunar:
+
+| ID | Araç Adı | Kategori | Risk | Açıklama |
+| :--- | :--- | :---: | :---: | :--- |
+| `sadece-firefox-yap` | **Sadece Firefox'u Varsayılan Yap ve Diğerlerini Kaldır** | `bakim` | `yikici` | Firefox'u varsayılan web tarayıcısı yapar; Chrome, Chromium, Brave, Edge, Opera gibi diğer tarayıcıları sistemden temizler. |
+| `firefox-ve-chromium-yap` | **Firefox ve Chromium'u Kur, Diğerlerini Temizle** | `bakim` | `degisiklik` | Sisteme yalnızca Firefox ve Chromium tarayıcılarını kurar, varsayılanı ayarlar ve 3. parti diğer tarayıcıları kaldırır. |
+| `tum-paketleri-guncelle` | **Tüm Paketleri Güncelle (apt update & full-upgrade)** | `bakim` | `degisiklik` | `apt-get update` ve `apt-get full-upgrade -y` çalıştırarak hedef makinelerdeki tüm sistem ve yazılım paketlerini günceller. |
+| `veyon-servis-ac` | Veyon Servisini Başlat ve Etkinleştir | `veyon` | `degisiklik` | Öğrenci istemcilerinde Veyon servisini etkinleştirir ve başlatır. |
+| `veyon-servis-kapat` | Veyon Servisini Durdur ve Devre Dışı Bırak | `veyon` | `degisiklik` | Veyon istemci servisini güvenli biçimde durdurur ve başlangıçtan kaldırır. |
+| `hosts-kayit-ekle` | /etc/hosts Dosyasına IP-Alan Adı Kaydı Ekle | `ag` | `degisiklik` | Tüm öğrenci makinelerine yerel DNS / IP eşlemesi ekler. |
+| `hosts-kayit-sil` | /etc/hosts Dosyasından Alan Adı Kaydı Kaldır | `ag` | `degisiklik` | Eklenmiş olan yerel DNS girdilerini temizler. |
+| `paket-guncelleme-sayaci` | Güncellenebilir Paket Sayacı ve Raporu | `bakim` | `bilgi` | Hedef bilgisayarlardaki bekleyen güvenlik yamalarını ve paket güncellemelerini sayar. |
+| `disk-temizligi` | Güvenli Disk ve Paket Önbelleği Temizliği | `bakim` | `degisiklik` | `apt autoremove`, `clean` ve eski önbellekleri temizleyerek disk alanı açar. |
+| `ogrenci-parola-sifirla` | Öğrenci Hesabı Parolasını Sıfırla | `kullanici` | `degisiklik` | Belirtilen öğrenci kullanıcısının parolasını güvenle sıfırlar. |
+| `guvenlik-duvari-kural-ekle` | UFW Güvenlik Duvarı Kuralı Ekle | `guvenlik` | `degisiklik` | Hedef port ve protokole izin verir veya engeller. |
+| `sistem-bilgisi-ozeti` | Hızlı Donanım ve Sistem Özeti | `sistem` | `bilgi` | CPU, RAM, disk, çekirdek ve masaüstü ortamı bilgilerini raporlar. |
+| `dns-sunuculari-ayarla` | DNS Sunucularını Yapılandır | `ag` | `degisiklik` | Hedef sistemin resolv.conf veya NetworkManager DNS adreslerini günceller. |
+
+---
+
 ## 🛠️ Uygulamalı Senaryo: "Güncellenebilir Paket Sayacı ve Raporu"
 
 Gelin somut ve faydalı bir senaryo üzerinden sıfırdan çalışan bir araç geliştirelim:

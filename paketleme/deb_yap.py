@@ -422,6 +422,7 @@ def dogrula(deb: Path) -> None:
                     f"./{OPT}/uygulama/eklenti/ortak/background.js",
                     f"./{OPT}/uygulama/eklenti/ortak/schema.json",
                     f"./{OPT}/uygulama/komutlar.py", f"./{OPT}/uygulama/sistem_yedek.py",
+                    f"./{OPT}/uygulama/magaza/katalog.json",
                     f"./{OPT}/uygulama/arayuz/referans.js", f"./{OPT}/uygulama/arayuz/belirtecler.css",
                     f"./{SITE}/fastapi/__init__.py",
                     f"./{SITE}/paramiko/__init__.py", f"./usr/bin/{PAKET}",

@@ -16,6 +16,37 @@ class TestMagazaBirim:
         assert "hosts-kayit-ekle" in idler
         assert "kullanici-ev-dizini-sil" in idler
         assert "disk-bellek-raporu" in idler
+        assert "sadece-firefox-yap" in idler
+        assert "firefox-ve-chromium-yap" in idler
+        assert "tum-paketleri-guncelle" in idler
+
+    def test_yeni_tarayici_ve_guncelleme_araclari(self):
+        # 1. Sadece Firefox
+        ff_arac = komutlar.magaza_araci_getir("sadece-firefox-yap")
+        assert ff_arac is not None
+        assert ff_arac["sudo"] is True
+        assert ff_arac["kategori"] == "bakim"
+        ff_cmd = komutlar.arac_komutu_uret(ff_arac, {"artiklari_temizle": True, "masaustu_kisayol": True})
+        assert "PSY_ARAC_ID=sadece-firefox-yap" in ff_cmd
+        assert "PSY_P_artiklari_temizle=1" in ff_cmd
+        assert "firefox" in ff_cmd
+
+        # 2. Firefox ve Chromium
+        cift_arac = komutlar.magaza_araci_getir("firefox-ve-chromium-yap")
+        assert cift_arac is not None
+        assert cift_arac["sudo"] is True
+        cift_cmd = komutlar.arac_komutu_uret(cift_arac, {"oncelikli_varsayilan": "chromium", "artiklari_temizle": True, "masaustu_kisayol": True})
+        assert "PSY_ARAC_ID=firefox-ve-chromium-yap" in cift_cmd
+        assert "PSY_P_oncelikli_varsayilan=chromium" in cift_cmd
+
+        # 3. Tüm Paketleri Güncelle
+        guncelle_arac = komutlar.magaza_araci_getir("tum-paketleri-guncelle")
+        assert guncelle_arac is not None
+        assert guncelle_arac["sudo"] is True
+        guncelle_cmd = komutlar.arac_komutu_uret(guncelle_arac, {"autoremove": True, "clean": True})
+        assert "PSY_ARAC_ID=tum-paketleri-guncelle" in guncelle_cmd
+        assert "PSY_P_autoremove=1" in guncelle_cmd
+        assert "full-upgrade" in guncelle_cmd
 
     def test_arac_getir(self):
         arac = komutlar.magaza_araci_getir("veyon-servis-ac")

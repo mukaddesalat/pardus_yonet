@@ -1,24 +1,26 @@
 {
   "id": "tum-paketleri-guncelle",
   "ad": "Sistemi ve Tüm Paketleri Güncelle (APT Full Upgrade)",
-  "surum": "1.0.0",
-  "ozet": "Pardus ve Debian depolarındaki tüm uygulamaları, kütüphaneleri ve sistem yamalarını tam yükseltir; eski çekirdekleri ve gereksiz paketleri temizler.",
+  "surum": "1.1.0",
+  "ozet": "Pardus ve Debian depolarındaki paket listelerini günceller (apt-get update) ve tüm paketleri tam yükseltir (apt-get full-upgrade); gereksiz bağımlılıkları temizler.",
   "kategori": "paket",
   "risk": "degisiklik",
-  "yazar": "Lab Kaptanı Resmi",
+  "yazar": "Pardus Lab Topluluğu",
   "sudo": true,
   "parametreler": [
     {
       "ad": "autoremove",
-      "baslik": "Gereksiz Bağımlılıkları ve Eski Çekirdekleri Temizle (autoremove --purge)",
+      "etiket": "Gereksiz Bağımlılıkları ve Eski Çekirdekleri Temizle (autoremove --purge)",
       "tip": "onay",
-      "varsayilan": true
+      "varsayilan": true,
+      "aciklama": "Güncelleme sonrası artık ihtiyaç duyulmayan paketleri ve eski çekirdek kalıntılarını kaldırır."
     },
     {
       "ad": "clean",
-      "baslik": "İndirilen Paket Önbelleğini Temizle (apt-get clean)",
+      "etiket": "İndirilen Paket Önbelleğini Temizle (apt-get clean)",
       "tip": "onay",
-      "varsayilan": true
+      "varsayilan": true,
+      "aciklama": "/var/cache/apt/archives altındaki geçici .deb dosyalarını temizleyerek disk alanı açar."
     }
   ]
 }
