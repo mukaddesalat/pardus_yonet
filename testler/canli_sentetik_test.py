@@ -28,7 +28,7 @@ class CanliTest:
 
     def istek(self, yol: str, metod: str = "GET", veri: dict = None, portal: bool = False) -> tuple[int, dict | str]:
         url = (PORTAL if portal else SUNUCU) + yol
-        headers = {"User-Agent": "SentetikTest/0.10.1"}
+        headers = {"User-Agent": "SentetikTest/0.10.2"}
         body = None
         if veri is not None:
             headers["Content-Type"] = "application/json"
@@ -64,7 +64,7 @@ class CanliTest:
 
         # 1. Sağlık denetimi
         kod, veri = self.istek("/api/saglik")
-        self.log("Sağlık Ucu (GET /api/saglik)", kod == 200 and veri.get("versiyon") == "0.10.1", f"Versiyon: {veri.get('versiyon')}")
+        self.log("Sağlık Ucu (GET /api/saglik)", kod == 200 and veri.get("versiyon") == "0.10.2", f"Versiyon: {veri.get('versiyon')}")
 
         # 2. Ana HTML sayfası
         kod, veri = self.istek("/")

@@ -14,7 +14,7 @@
 "use strict";
 
 window.PSY_REFERANS = {
-  surum: "0.10.1",
+  surum: "0.10.2",
   uygulama: "Lab Kaptanı",
   // ikon: ortak.js IKONLAR içindeki ad (yalnız görsel; kod ve işlev değişmez)
   menuler: [

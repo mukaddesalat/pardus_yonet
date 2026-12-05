@@ -3,6 +3,16 @@
 Bu dosya [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) biçimini izler ve
 sürüm numaraları [Anlamsal Sürümleme](https://semver.org/lang/tr/) ile verilir.
 
+## [0.10.2] — 2026-12-05
+
+### Eklenen & Geliştirilen
+- **Komut Mağazası — Pardus 23 Edu Oyunlarını Listele ve Kaldır (`pardus-oyunlari-kaldir`):**
+  - Pardus 23 Edu bilgisayarlarında kurulu oyunları APT `Section: games`, `.desktop` (`Categories=Game` / `dpkg -S`), bilinen Pardus/GNOME/KDE oyun listesi, Flatpak ve Snap üzerinden tespit edip raporlayan araç eklendi.
+  - Varsayılan güvenli önizleme (`sadece_listele`), eğitsel/zeka oyunlarını koruma (`egitsel_oyunlari_koru`: GCompris, Gbrainy, TuxMath, TuxType vb.), özel hariç tutma (`haric_tut`), masaüstü/sistem metapaket bağımlılık ön kontrolü (`apt-get -s purge`) ve kısayol/artık temizliği (`artiklari_temizle`) desteği sağlandı.
+  - Yerleşik mağaza kataloğu ([uygulama/magaza/katalog.json](uygulama/magaza/katalog.json)) `pardus_yonet_magaza` `v1.2.0` ile senkronize edildi.
+- **Mağaza Araçları İçin İsteğe Bağlı SSH Zaman Aşımı (`zaman_asimi`):**
+  - `komutlar.komut_isi` ve `POST /api/magaza/calistir` uç noktasında araç manifestosundaki `zaman_asimi` değerinin (`pardus-oyunlari-kaldir` için `180` sn) iletilmesi sağlandı.
+
 ## [Yayınlanmamış]
 
 ### Eklenen & Geliştirilen

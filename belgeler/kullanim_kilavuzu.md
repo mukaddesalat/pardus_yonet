@@ -36,7 +36,7 @@ Bu kılavuz, bilgisayar laboratuvarını yöneten öğretmenler ve sistem yönet
 Lab Kaptanı yalnızca **öğretmen bilgisayarına** tek bir Debian paketi (`.deb`) olarak kurulur. Öğrenci bilgisayarlarına herhangi bir ajan veya istemci yazılımı yüklenmesine gerek yoktur; yönetim Pardus'un yerleşik SSH altyapısı üzerinden güvenle yürütülür.
 
 ```bash
-sudo dpkg -i pardus-sinif-yonetimi_0.10.1_amd64.deb
+sudo dpkg -i pardus-sinif-yonetimi_0.10.2_amd64.deb
 ```
 
 Kurulum tamamlandığında arka plan servisi otomatik başlar. Masaüstünüzdeki **Lab Kaptanı** simgesine tıklayarak veya tarayıcınızdan varsayılan yerel adres olan `http://localhost:8080` üzerinden (`/etc/pardus-sinif-yonetimi/ortam` içindeki `PSY_PORT` ayarına göre kurulumda seçilen `8080–8090` arası porttan) yönetim panelini açabilirsiniz.
