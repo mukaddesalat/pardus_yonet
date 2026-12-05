@@ -75,10 +75,12 @@ def hosts_komutu_uret(ip: str, ad: str) -> tuple[str, str, str]:
 
 async def komut_isi(is_id: str, cihaz_idler: list[str], komut_metni: str,
                     sudo_gerekli: bool = True, baslik_veya_zaman: str | int = 60,
-                    iptal: asyncio.Event | None = None) -> None:
+                    iptal: asyncio.Event | None = None,
+                    zaman_asimi: int | None = None) -> None:
     if iptal is None:
         iptal = asyncio.Event()
-    zaman_asimi = baslik_veya_zaman if isinstance(baslik_veya_zaman, int) else 60
+    if zaman_asimi is None:
+        zaman_asimi = baslik_veya_zaman if isinstance(baslik_veya_zaman, int) else 60
     sinir = asyncio.Semaphore(ayarlar.DOGRULAMA_PARALELLIGI)
     sayac = {"gonderilen": len(cihaz_idler), "ulasilamadi": 0, "basarili": 0, "hatali": 0}
 

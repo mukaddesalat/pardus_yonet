@@ -1747,7 +1747,8 @@ async def magaza_arac_calistir_uc(istek: AracCalistirIstek):
         {"ad": is_adi, "arac_id": istek.arac_id, "sudo": arac.get("sudo", True)},
         istek.cihazlar,
         lambda is_id, iptal: komutlar.komut_isi(
-            is_id, istek.cihazlar, uretilmis_komut, arac.get("sudo", True), is_adi, iptal),
+            is_id, istek.cihazlar, uretilmis_komut, arac.get("sudo", True), is_adi, iptal,
+            zaman_asimi=arac.get("zaman_asimi")),
     )
 
 

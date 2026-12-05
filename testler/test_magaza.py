@@ -19,6 +19,7 @@ class TestMagazaBirim:
         assert "sadece-firefox-yap" in idler
         assert "firefox-ve-chromium-yap" in idler
         assert "tum-paketleri-guncelle" in idler
+        assert "pardus-oyunlari-kaldir" in idler
 
     def test_yeni_tarayici_ve_guncelleme_araclari(self):
         # 1. Sadece Firefox
@@ -47,6 +48,43 @@ class TestMagazaBirim:
         assert "PSY_ARAC_ID=tum-paketleri-guncelle" in guncelle_cmd
         assert "PSY_P_autoremove=1" in guncelle_cmd
         assert "full-upgrade" in guncelle_cmd
+
+    def test_pardus_oyunlari_kaldir_araci(self):
+        arac = komutlar.magaza_araci_getir("pardus-oyunlari-kaldir")
+        assert arac is not None
+        assert arac["sudo"] is True
+        assert arac["kategori"] == "bakim"
+        assert arac["risk"] == "yikici"
+        assert arac.get("zaman_asimi") == 180
+
+        # Varsayılan önizleme modu
+        cmd_onizleme = komutlar.arac_komutu_uret(
+            arac,
+            {
+                "sadece_listele": True,
+                "egitsel_oyunlari_koru": True,
+                "haric_tut": "gnome-chess, supertuxkart",
+                "artiklari_temizle": True,
+            },
+        )
+        assert "PSY_ARAC_ID=pardus-oyunlari-kaldir" in cmd_onizleme
+        assert "PSY_P_sadece_listele=1" in cmd_onizleme
+        assert "PSY_P_egitsel_oyunlari_koru=1" in cmd_onizleme
+        assert "PSY_P_haric_tut=" in cmd_onizleme
+        assert "gnome-chess, supertuxkart" in cmd_onizleme
+        assert "PSY_P_artiklari_temizle=1" in cmd_onizleme
+
+        # Kaldırma modu
+        cmd_kaldir = komutlar.arac_komutu_uret(
+            arac,
+            {"sadece_listele": False, "egitsel_oyunlari_koru": False, "haric_tut": "", "artiklari_temizle": True},
+        )
+        assert "PSY_P_sadece_listele=0" in cmd_kaldir
+        assert "PSY_P_egitsel_oyunlari_koru=0" in cmd_kaldir
+
+        # Enjeksiyon denemesi engellenmeli
+        with pytest.raises(komutlar.KomutHatasi, match="geçersiz özel karakterler"):
+            komutlar.arac_parametrelerini_dogrula(arac, {"haric_tut": "gnome-chess; rm -rf /"})
 
     def test_arac_getir(self):
         arac = komutlar.magaza_araci_getir("veyon-servis-ac")
@@ -117,3 +155,29 @@ class TestMagazaUclari:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(ana.magaza_arac_calistir_uc(ana.AracCalistirIstek(cihazlar=["c1"], arac_id="kullanici-ev-dizini-sil", parametreler={"kullanici": "root"})))
         assert exc.value.status_code == 422
+
+    def test_magaza_arac_zaman_asimi_iletir(self):
+        yakalanan = {}
+
+        def sahte_is_baslat(tip, veri, cihazlar, fn):
+            yakalanan["tip"] = tip
+            yakalanan["veri"] = veri
+            yakalanan["fn"] = fn
+            return {"id": "test-is"}
+
+        with patch.object(ana, "_is_baslat", side_effect=sahte_is_baslat), \
+             patch.object(komutlar, "komut_isi", return_value=None) as sahte_komut_isi:
+            sonuc = asyncio.run(
+                ana.magaza_arac_calistir_uc(
+                    ana.AracCalistirIstek(
+                        cihazlar=["c1"],
+                        arac_id="pardus-oyunlari-kaldir",
+                        parametreler={"sadece_listele": True},
+                    )
+                )
+            )
+            assert sonuc == {"id": "test-is"}
+            import asyncio as _asyncio
+            yakalanan["fn"]("is-1", _asyncio.Event())
+            sahte_komut_isi.assert_called_once()
+            assert sahte_komut_isi.call_args.kwargs.get("zaman_asimi") == 180
