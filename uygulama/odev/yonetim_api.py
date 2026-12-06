@@ -64,16 +64,16 @@ def _aglar() -> list[str]:
 @yonlendirici.get("/durum")
 async def durum():
     ad = vt.ayar_oku("adres_adi") or ortak.VARSAYILAN_AD
-    port = "" if ortak.PORTAL_PORTU == 80 else f":{ortak.PORTAL_PORTU}"
     kok = ortak.ODEV_DIZINI
     kok.mkdir(parents=True, exist_ok=True)
     ag_bilgi = ag.varsayilan_ag() or {}
     ogretmen_ip = (ag_bilgi.get("adres") or "").strip()
     if ogretmen_ip.startswith("127."):
         ogretmen_ip = ""
-    return {"adres": f"http://{ad}{port}/", "adres_adi": ad, "port": ortak.PORTAL_PORTU,
+    return {"adres": f"http://odev.{ad}/", "sinav_adres": f"http://sinav.{ad}/",
+            "admin_adres": f"http://admin.{ad}/", "adres_adi": ad, "port": ortak.PORTAL_PORTU,
             "ogretmen_ip": ogretmen_ip,
-            "ip_adres": f"http://{ogretmen_ip}{port}/" if ogretmen_ip else "",
+            "ip_adres": f"http://{ogretmen_ip}/" if ogretmen_ip else "",
             "portal_calisiyor": await asyncio.to_thread(_portal_calisiyor_mu),
             "bos_alan": shutil.disk_usage(kok).free, "aglar": _aglar(),
             "turler": {k: v[0] for k, v in kurallar.KATEGORILER.items()},

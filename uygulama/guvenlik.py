@@ -290,16 +290,43 @@ def admin_kontrol(ogretmen: dict) -> None:
 def yetki_kontrol(ogretmen: dict, yetki_adi: str) -> None:
     if (ogretmen or {}).get("rol") == "admin":
         return
-    yetkiler = (ogretmen or {}).get("yetkiler") or {}
-    if not yetkiler.get(yetki_adi):
+    yetkiler = (ogretmen or {}).get("yetkiler") or []
+    if isinstance(yetkiler, dict):
+        izin = bool(yetkiler.get(yetki_adi))
+    else:
+        izin = yetki_adi in yetkiler
+    if not izin:
         raise HTTPException(
             status_code=403,
             detail=f"Bu işlem için '{yetki_adi}' yetkisi veya Admin Öğretmen hesabı gereklidir",
         )
 
 
+def lab_yetkili_mi(ogretmen: dict, lab_adi: str | None) -> bool:
+    if (ogretmen or {}).get("rol") == "admin":
+        return True
+    yetkili = set((ogretmen or {}).get("yetkili_lablar") or [])
+    return (lab_adi or "Laboratuvar") in yetkili
+
+
+def cihaz_yetki_kontrol(ogretmen: dict, cihaz_idler: list[str]) -> None:
+    if (ogretmen or {}).get("rol") == "admin":
+        return
+    yetkili = set((ogretmen or {}).get("yetkili_lablar") or [])
+    for cid in cihaz_idler:
+        c = veritabani.cihaz(cid)
+        if not c:
+            continue
+        lab = c.get("grup") or "Laboratuvar"
+        if lab not in yetkili:
+            raise HTTPException(
+                status_code=403,
+                detail=f"'{lab}' laboratuvarındaki cihazlara müdahale yetkiniz yok.",
+            )
+
+
 def _izinli_konak_mi(konak: str, ag_acik: bool) -> bool:
-    if konak in ("127.0.0.1", "localhost", "[::1]", "::1"):
+    if konak in ("127.0.0.1", "localhost", "[::1]", "::1", "admin.ogretmen.lab"):
         return True
     if not ag_acik:
         return False

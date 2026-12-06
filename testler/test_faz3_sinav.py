@@ -329,7 +329,7 @@ class TestOgretmenApiVeSinifBaslatBitir:
             b_veri = r_baslat.json()
             assert b_veri["durum"] == "aktif"
             assert b_veri["is_id"] == "is-sinav-baslat"
-            assert "#sinav" in b_veri["portal_url"]
+            assert "sinav.ogretmen.lab" in b_veri["portal_url"]
             assert yakalanan[0][0] == "sinif_sinav_baslat"
             asyncio.run(yakalanan[0][1]("is-sinav-baslat", asyncio.Event()))
 
@@ -340,7 +340,7 @@ class TestOgretmenApiVeSinifBaslatBitir:
         assert baslat_cagrilari[1][0] == "masaustu_url"
         assert baslat_cagrilari[1][1]["klasor"] == "Sinavlar"
         assert baslat_cagrilari[1][1]["otomatik_ac"] is True
-        assert baslat_cagrilari[1][1]["url"].endswith("#sinav")
+        assert "sinav.ogretmen.lab" in baslat_cagrilari[1][1]["url"]
 
         # Bitir -> sınav kapanır + internet serbest bırakılır
         bitir_cagrilari = []

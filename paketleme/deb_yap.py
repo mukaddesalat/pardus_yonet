@@ -65,6 +65,8 @@ SISTEM_DOSYALARI = {
         (f"lib/systemd/system/{PAKET}.service", 0o644),
     "paketleme/dosyalar/pardus-sinif-odev.service":
         ("lib/systemd/system/pardus-sinif-odev.service", 0o644),
+    "paketleme/dosyalar/pardus-sinif-proxy.service":
+        ("lib/systemd/system/pardus-sinif-proxy.service", 0o644),
     "paketleme/dosyalar/pardus-sinif-yonetimi": (f"usr/bin/{PAKET}", 0o755),
     "paketleme/dosyalar/kurulum-kodu": (f"usr/lib/{PAKET}/kurulum-kodu", 0o755),
     "paketleme/dosyalar/tr.org.pardus.sinif-yonetimi.policy":

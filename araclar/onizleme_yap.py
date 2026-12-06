@@ -56,7 +56,7 @@ def uret() -> str:
                   lambda _: f"<style>\n{css}</style>", html)
     html = html.replace("<title>Lab Kaptanı — Pardus Sınıf Yönetimi</title>",
                         '<title>Arayüz Önizlemesi — Lab Kaptanı (DEMO)</title>\n'
-                        '<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.10.2 arayüzünün '
+                        '<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.11.0 arayüzünün '
                         'örnek verili, tek dosyalık etkileşimli önizlemesi.">')
     html = html.replace("<!--ONIZLEME-SERIT-->", SERIT)
     betikler = []

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arayüz Önizlemesi — Lab Kaptanı (DEMO)</title>
-<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.10.2 arayüzünün örnek verili, tek dosyalık etkileşimli önizlemesi.">
+<meta name="description" content="Lab Kaptanı (Pardus Sınıf Yönetimi) 0.11.0 arayüzünün örnek verili, tek dosyalık etkileşimli önizlemesi.">
 <!-- nosemgrep: html.security.audit.missing-integrity.missing-integrity -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E %3Crect x='2' y='2' width='60' height='60' rx='15' fill='%231B5FC1'/%3E %3Crect x='2' y='32' width='60' height='30' rx='15' fill='%23164E9F'/%3E %3Crect x='2' y='32' width='60' height='14' fill='%23164E9F'/%3E %3Crect x='11' y='13' width='42' height='29' rx='4.5' fill='%23FFFFFF'/%3E %3Crect x='14.5' y='16.5' width='35' height='22' rx='2.5' fill='%230F3566'/%3E %3Cpath d='M27 42h10l2.2 6.5H24.8z' fill='%23FFFFFF'/%3E %3Crect x='20' y='47.5' width='24' height='3.6' rx='1.8' fill='%23FFFFFF'/%3E %3Cg transform='translate(32 27.5)' fill='none' stroke='%23F6C445' stroke-width='2' stroke-linecap='round'%3E %3Ccircle r='5.6'/%3E %3Cpath d='M0-9.2v3.6M0 5.6v3.6M-9.2 0h3.6M5.6 0h3.6M-6.5-6.5l2.5 2.5M4 4l2.5 2.5M-6.5 6.5l2.5-2.5M4-4l2.5-2.5'/%3E %3Ccircle r='1.7' fill='%23F6C445' stroke='none'/%3E %3C/g%3E %3C/svg%3E">
 <style>
@@ -2579,6 +2579,17 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
 .oturum-cevaplar-liste { max-height: 55vh; overflow-y: auto; padding-right: 4px; }
 dialog.genis { width: min(760px, 94vw); }
 
+.saglik-butonlar { display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
+.saglik-btn {
+  border: 1px solid transparent; border-radius: 6px; padding: 2px 7px; font-size: 0.74rem;
+  font-weight: 600; cursor: pointer; line-height: 1.3; white-space: nowrap;
+}
+.saglik-btn.iyi { background: #DCFCE7; color: #166534; border-color: #86EFAC; }
+.saglik-btn.kotu { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+.saglik-btn.notr { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+.saglik-btn:hover:not(:disabled) { filter: brightness(0.95); }
+.saglik-btn:disabled { opacity: 0.6; cursor: wait; }
+
 /* ---- yalnız önizleme ---- */
 .demo-serit {
   position: sticky; top: 0; z-index: 60;
@@ -2783,6 +2794,7 @@ dialog.genis { width: min(760px, 94vw); }
 
         <div class="arac-cubugu">
           <button id="m1s1-durum" type="button" class="birincil" data-ui-id="M1-S1-B3">🔄 Bilgisayar Durumlarını Yenile</button>
+          <button id="m1s1-saglik-simdi" type="button" class="ikincil" data-ui-id="M1-S1-B52">🩺 4 Katmanlı Hızlı Kontrol</button>
           <details class="envanter-cekmece">
             <summary class="dugme ikincil">⚙️ Envanter &amp; Bilgisayar Ekle / Çıkar</summary>
             <div class="arac-cubugu envanter-cekmece-ici">
@@ -3209,7 +3221,7 @@ dialog.genis { width: min(760px, 94vw); }
               <div>
                 <strong style="color: #065F46; font-size: 0.92rem;">Ödev Teslim Portalı ve Okul Kısayolları Garantisi</strong>
                 <p style="margin: 2px 0 0; font-size: 0.82rem; color: #047857;">
-                  Temizlik tamamlandığında <code>http://ogretmen.lab:8090/</code> (Ödev Teslim Portalı), EBA ve Pardus kısayolları öğrencinin sık kullanılanlar çubuğundaki <strong>“🏫 Okul Kısayolları”</strong> klasörüne otomatik olarak eklenir.
+                  Temizlik tamamlandığında <code>http://odev.ogretmen.lab/</code> (Ödev Portalı) ve <code>http://sinav.ogretmen.lab/</code> (Sınav Portalı) kısayolları öğrencinin sık kullanılanlar çubuğundaki <strong>“Sınıf Portalları”</strong> klasörüne otomatik olarak eklenir.
                 </p>
               </div>
             </div>
@@ -3898,7 +3910,7 @@ dialog.genis { width: min(760px, 94vw); }
                 </div>
                 <div class="dagitim-giris-grubu">
                   <input id="m3s1-url-baslik" type="text" maxlength="60" placeholder="Bağlantı adı (örn. Ödev Teslim Portalı)" aria-label="Kısayol adı">
-                  <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://ogretmen.lab:8090/ veya https://..." aria-label="Web adresi">
+                  <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://odev.ogretmen.lab/ veya https://..." aria-label="Web adresi">
                 </div>
                 <label class="onay-kutusu"><input id="m3s1-url-otomatik-ac" type="checkbox" checked>
                   🚀 Gönderince öğrenci ekranlarında tarayıcıyı (<strong>Chromium / Firefox</strong>) hemen aç</label>
@@ -4215,6 +4227,8 @@ sudo bash yedekten-kur.sh</pre>
           <form id="m5s1-saklama-formu" class="satir-form">
             <label for="m5s1-saklama">Her öğrenci bilgisayarında tutulacak profil yedeği / karantina sayısı</label>
             <input id="m5s1-saklama" type="number" min="1" max="30" required>
+            <label for="m5s1-saglik-aralik">Periyodik aktiflik kontrolü (sn, 0 = kapalı)</label>
+            <input id="m5s1-saglik-aralik" type="number" min="0" max="3600" value="180">
             <button type="submit" class="birincil" data-ui-id="M5-S1-B1">Kaydet</button>
           </form>
           <p class="ipucu">Profil yedekleri ve temizlik karantinası öğrenci bilgisayarında tutulur; en eski yedekler belirlenen sınırı aşınca kendiliğinden silinir.</p>
@@ -4572,7 +4586,7 @@ sudo bash yedekten-kur.sh</pre>
       </div>
 
       <p id="inet-beyaz-not" class="uyari-kutusu" hidden>
-        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalı (<code>ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
+        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalları (<code>odev.ogretmen.lab</code>, <code>sinav.ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
       </p>
 
       <div id="inet-kategoriler-bolum" class="ust-bosluk">
@@ -4601,8 +4615,20 @@ sudo bash yedekten-kur.sh</pre>
 
     <div id="inet-panel-eklenti" hidden>
       <dl id="inet-eklenti-bilgi" class="paket-bilgi"></dl>
+      <div class="kart ust-bosluk">
+        <h3 class="sifir-alt">🛡️ İzinli Eklenti Beyaz Listesi ve Kurulum Kilidi</h3>
+        <p class="ipucu">Öğrenci tarayıcılarına yeni eklenti kurulumu engellenir ve aşağıdaki listede olmayan harici eklentiler profillerden temizlenir. İsteğe bağlı izinli ek eklenti kimliklerini (her satıra bir ID) girebilirsiniz.</p>
+        <div class="izgara-2">
+          <label>İzinli Chromium Eklenti ID'leri
+            <textarea id="inet-beyaz-chromium" rows="2" placeholder="cjpalhdlnbpafiamejdnhcphjbkeiagm"></textarea>
+          </label>
+          <label>İzinli Firefox Gecko ID'leri
+            <textarea id="inet-beyaz-firefox" rows="2" placeholder="uBlock0@raymondhill.net"></textarea>
+          </label>
+        </div>
+      </div>
       <div class="arac-cubugu ust-bosluk">
-        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Öğrenci Tarayıcılarına Kur / Güncelle</button>
+        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Kur, Harici Eklentileri Temizle &amp; Kilitle</button>
         <button id="inet-eklenti-durum" type="button" class="ikincil" data-ui-id="M1-S1-B48">🔍 Durumu Denetle</button>
         <button id="inet-eklenti-kaldir" type="button" class="tehlikeli" data-ui-id="M1-S1-B49">🗑️ Eklentiyi Kaldır</button>
       </div>
@@ -4813,11 +4839,17 @@ sudo bash yedekten-kur.sh</pre>
       <input id="ogf-parola" type="password" autocomplete="new-password" placeholder="En az 8 karakter">
     </div>
     <fieldset id="ogf-yetkiler-alan" class="ust-bosluk">
-      <legend>Standart öğretmen için ek menü yetkileri</legend>
+      <legend>Standart öğretmen için yetkiler ve laboratuvarlar</legend>
       <label class="onay-kutusu"><input id="ogf-yetki-paket" type="checkbox" value="paket_gorunum">
         Paket Kurulumu ve Görünüm Ayarları</label>
       <label class="onay-kutusu"><input id="ogf-yetki-komut" type="checkbox" value="komut_gonder">
         SSH Komut Gönder &amp; Komut Mağazası</label>
+      <div class="ust-bosluk">
+        <strong class="kucuk">Yetkili Laboratuvarlar</strong>
+        <p class="ipucu sifir-ust">İşaretlenmeyen laboratuvardaki bilgisayarlar bu öğretmenden gizlenir.</p>
+        <div id="ogf-lablar-liste" class="dugme-grubu"></div>
+        <input id="ogf-lab-ek" type="text" class="ust-bosluk" maxlength="120" placeholder="Ek laboratuvar adı (virgülle ayırın, örn. Lab 1, Lab 2)">
+      </div>
     </fieldset>
     <p id="ogf-hata" class="hata" role="alert" hidden></p>
     <div class="pencere-butonlar">
@@ -4997,7 +5029,7 @@ sudo bash yedekten-kur.sh</pre>
 "use strict";
 
 window.PSY_REFERANS = {
-  surum: "0.10.2",
+  surum: "0.11.0",
   uygulama: "Lab Kaptanı",
   // ikon: ortak.js IKONLAR içindeki ad (yalnız görsel; kod ve işlev değişmez)
   menuler: [
@@ -5065,6 +5097,8 @@ window.PSY_REFERANS = {
     "M0-S2-B8": ["Sonraki tablo sayfası", "Tablo sayfalaması"],
     "M0-S2-B9": ["Tablo arama kutusu", "Ad, IP veya bilgisayar adına göre süzer (seçimi değiştirmez)"],
     "M0-S2-B10": ["Yalnız seçilileri göster", "Tabloyu seçili bilgisayarlarla sınırlar"],
+    "M0-S2-B11": ["Tümünü seç", "Filtrelenmiş tüm uygun bilgisayarları seçer (tablo ve kutucuk)"],
+    "M0-S2-B12": ["Seçimi kaldır", "Filtrelenmiş bilgisayarların seçimini kaldırır"],
     "M0-S3-B1": ["Onayla ve başlat", "Onay penceresindeki kesin hedef listesiyle işi başlatır"],
     "M0-S3-B2": ["Vazgeç", "Onay penceresini kapatır; hiçbir şey yapılmaz"],
     "M0-S3-B3": ["Onay kutusu", "Yıkıcı işlemlerde “okudum, onaylıyorum” kutusu"],
@@ -5125,6 +5159,7 @@ window.PSY_REFERANS = {
     "M1-S1-B49": ["Tarayıcı eklentisini kaldır", "Öğrenci bilgisayarlarından kısıt eklentisini ve politikalarını temizler"],
     "M1-S1-B50": ["AMO imzalı Firefox .xpi yükle", "Standart Firefox sürümleri için imzalı eklenti paketi yükler"],
     "M1-S1-B51": ["AMO .xpi paketini kaldır", "Yüklü AMO paketini silip yerel Firefox-ESR dağıtımına döner"],
+    "M1-S1-B52": ["4 katmanlı hızlı kontrol", "Ping, SSH, SSH+Sudo ve Veyon servisi durumlarını anlık denetler"],
 
     "M1-S2-B1": ["Kimlikleri oku (adım 1)", "Parola göndermeden bilgisayarın SSH kimliğini (parmak izi) okur"],
     "M1-S2-B2": ["Onayla (adım 1)", "Okunan kimlikleri onaylar (klon kimlik uyarısıyla)"],
@@ -5731,7 +5766,7 @@ window.PSY_REFERANS = {
       sudo: true, yerlesik: true },
   ];
 
-  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.10.2 · DEMO",
+  yol("GET", "/api/oturum", () => ({ kurulum_tamam: true, girisli: true, csrf: "demo", versiyon: "0.11.0 · DEMO",
     okul: demoOkul, ogretmen: demoOgretmenler[0], ogretmenler_ozet: demoOgretmenler }));
   yol("POST", "/api/cikis", () => { throw new Hata(409, "DEMO: önizlemede çıkış yapılmaz."); });
   yol("GET", "/api/cihazlar", () => cihazlar.map(gorunumu));
@@ -6339,16 +6374,16 @@ window.PSY_REFERANS = {
   yol("GET", "/api/isler", () => [...gecmis].reverse().map((k) => { isIlerlet(k); const { hedefler, parametreler, ...ust } = disa(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...ust }; }));
   yol("GET", "/api/isler/(\\w+)", (_, [id]) => { const k = isler.get(id); if (!k) throw new Hata(404, "İş bulunamadı"); isIlerlet(k); return { ogretmen_kullanici: "admin", ogretmen_ad: "Mukaddes ALAT", ogretmen_rol: "admin", ...disa(k) }; });
   yol("POST", "/api/isler/(\\w+)/iptal", (_, [id]) => { const k = isler.get(id); if (!k || k.durum !== "calisiyor") throw new Hata(409, "İş çalışmıyor veya zaten bitti"); k._iptal = true; return { tamam: true, not: "İptal, güvenli noktada durdurur; başlamış adımları geri almaz" }; });
-  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.10.2 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
+  yol("GET", "/api/ayarlar", () => ({ saklama_adedi: saklama, versiyon: "0.11.0 · DEMO", odev_dizini: "/var/lib/pardus-sinif-odev", okul: demoOkul }));
   yol("POST", "/api/ayarlar", (g) => { saklama = g.saklama_adedi; return { saklama_adedi: saklama }; });
 
   let demoSistemYedekler = [
     {
-      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.10.2.tar.gz",
+      dosya_adi: "pardus-sinif-yonetimi-yedek_2026-11-07_16-00-00_v0.11.0.tar.gz",
       boyut: 19450880,
       sha256: "da8ed4ce9e6e9170c47dfaa2f412abcc4b6dc7c04ce5ed3166cb575a9c38742f",
       olusturma_zamani: "2026-11-07T16:00:00+03:00",
-      uygulama_surumu: "0.10.2",
+      uygulama_surumu: "0.11.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: "Dönem başı tam sistem ve taşıma yedeği (.deb + yedekten-kur.sh dahil)",
       secenekler: { deb_dahil: true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -6356,7 +6391,7 @@ window.PSY_REFERANS = {
     },
   ];
   const demoSistemOzeti = () => ({
-    uygulama_surumu: "0.10.2",
+    uygulama_surumu: "0.11.0",
     okul_adi: demoOkul.ad,
     cihaz_sayisi: cihazlar.length,
     ogretmen_sayisi: demoOgretmenler.length,
@@ -6369,17 +6404,17 @@ window.PSY_REFERANS = {
     galeri_gorsel_sayisi: 3,
     deb_hazir: true,
     deb_uretilebilir: true,
-    deb_paketi: "pardus-sinif-yonetimi_0.10.2_amd64.deb",
+    deb_paketi: "pardus-sinif-yonetimi_0.11.0_amd64.deb",
     deb_boyut: 18830608,
   });
   yol("GET", "/api/sistem-yedek", () => ({ sistem: demoSistemOzeti(), yedekler: demoSistemYedekler }));
   yol("POST", "/api/sistem-yedek/olustur", (g) => {
     const yeni = {
-      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.10.2.tar.gz`,
+      dosya_adi: `pardus-sinif-yonetimi-yedek_2026-11-07_16-30-00_v0.11.0.tar.gz`,
       boyut: g && g.deb_dahil === false ? 620400 : 19450880,
       sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       olusturma_zamani: new Date().toISOString(),
-      uygulama_surumu: "0.10.2",
+      uygulama_surumu: "0.11.0",
       kaynak_makine: "ogretmen-lab-pc",
       aciklama: (g && g.aciklama) || "DEMO Tam Sistem Yedeği",
       secenekler: { deb_dahil: g ? g.deb_dahil !== false : true, odev_teslimleri_dahil: true, yerel_paketler_dahil: false },
@@ -6391,7 +6426,7 @@ window.PSY_REFERANS = {
   yol("POST", "/api/sistem-yedek/incele", () => ({
     gecerli: true,
     format: "pardus-sinif-yonetimi-yedek",
-    uygulama_surumu: "0.10.2",
+    uygulama_surumu: "0.11.0",
     olusturma_zamani: new Date().toISOString(),
     ozet: demoSistemOzeti(),
   }));
@@ -7857,6 +7892,15 @@ class CihazTablosu {
     const imlecSon = odak ? document.activeElement.selectionEnd : null;
     const filtreli = this.filtreli();
     const gorunen = this.gorunen();
+    const secilebilir = gorunen.filter((c) => !c.korunan);
+    const tumSecilebilir = filtreli.filter((c) => !c.korunan);
+    const ustSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+      "data-ui-id": "M0-S2-B11", disabled: !tumSecilebilir.length,
+      onclick: () => { for (const c of tumSecilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+    const ustKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+      "data-ui-id": "M0-S2-B12", disabled: !tumSecilebilir.some((c) => Secim.kume.has(c.id)),
+      onclick: () => { for (const c of tumSecilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+
     const ust = el("div", { class: "tablo-ust" },
       el("input", { type: "search", id: `${this.kap.id}-ara`, placeholder: "Ad, IP veya kimlik ara",
         value: this.arama, "data-ui-id": "M0-S2-B9", "aria-label": "Tabloda ara",
@@ -7865,11 +7909,12 @@ class CihazTablosu {
         el("input", { type: "checkbox", checked: this.yalnizSecili, "data-ui-id": "M0-S2-B10",
           onchange: (o) => { this.yalnizSecili = o.target.checked; this.sayfaNo = 0; this.ciz(); } }),
         "Yalnız seçilileri göster"),
+      ustSecBtn,
+      ustKaldirBtn,
       ...(this.ayar.ustEk ? this.ayar.ustEk() : []),
       el("span", { class: "bosluk" }),
       el("span", { class: "ipucu", metin: `${filtreli.length} kayıt` }));
 
-    const secilebilir = gorunen.filter((c) => !c.korunan);
     const hepsi = secilebilir.length && secilebilir.every((c) => Secim.kume.has(c.id));
     const baslikKutusu = el("input", { type: "checkbox", "data-ui-id": "M0-S2-B4",
       "aria-label": "Görünen satırları seç", checked: Boolean(hepsi),
@@ -8748,6 +8793,14 @@ const SinifHaritasi = {
       el("span", { class: "bosluk" }));
 
     if (!this.duzenlemeModu) {
+      const secilebilir = cihazlar.filter((c) => !c.korunan);
+      const tumSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+        "data-ui-id": "M1-S1-H-SEC", disabled: !secilebilir.length,
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+      const tumKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+        "data-ui-id": "M1-S1-H-KALDIR", disabled: !secilebilir.some((c) => Secim.kume.has(c.id)),
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+      aracCubugu.append(tumSecBtn, tumKaldirBtn);
       aracCubugu.append(
         el("span", { class: "ipucu", metin: "İpucu: Seçmek için tıklayın veya boş alanda sürükleyerek alan seçin." }),
         dugme("✏️ Yerleşimi Düzenle", "M1-S1-B28", () => this.duzenlemeyeBasla(), "ikincil kucuk")
@@ -8883,6 +8936,14 @@ const SinifHaritasi = {
     }
 
     if (!this.duzenlemeModu) {
+      const secilebilir = cihazlar.filter((c) => !c.korunan);
+      const tumSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+        "data-ui-id": "M1-S1-H-SEC", disabled: !secilebilir.length,
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+      const tumKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+        "data-ui-id": "M1-S1-H-KALDIR", disabled: !secilebilir.some((c) => Secim.kume.has(c.id)),
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+      aracCubugu.append(tumSecBtn, tumKaldirBtn);
       this._alanSecimBagla(tuval, kartElemanlari);
     }
 
@@ -9070,9 +9131,19 @@ const InternetKisitPanel = {
 
     $("#inet-btn-serbest")?.addEventListener("click", () => this._serbestBirak(dlg));
 
-    $("#inet-eklenti-kur")?.addEventListener("click", () =>
-      this._eklentiIsi("kur", "Öğrenci tarayıcılarına kısıt eklentisi kur",
-        "Chromium (.crx / politika) ve Firefox-ESR (.xpi / politika) için Lab Kaptanı İnternet Kısıtı eklentisi SSH ile kurulur/güncellenir."));
+    $("#inet-eklenti-kur")?.addEventListener("click", async () => {
+      try {
+        await api("/api/internet/ayarlar", {
+          eklenti_beyaz_liste_chromium: this._satirListesi($("#inet-beyaz-chromium")?.value),
+          eklenti_beyaz_liste_firefox: this._satirListesi($("#inet-beyaz-firefox")?.value),
+        });
+      } catch (hata) {
+        bildir(hata.message, true);
+        return;
+      }
+      await this._eklentiIsi("kur", "Öğrenci tarayıcılarına eklenti kur, kilitle ve temizle",
+        "Lab Kaptanı eklentisi kurulur, yeni eklenti ekleme engellenir ve beyaz listede olmayan mevcut eklentiler öğrenci profillerinden temizlenir.");
+    });
 
     $("#inet-eklenti-durum")?.addEventListener("click", () =>
       this._eklentiIsi("durum", "Tarayıcı eklentisi durumunu denetle",
@@ -9206,6 +9277,10 @@ const InternetKisitPanel = {
     if (engEl) engEl.value = (ayarlar.ek_engelli || []).join("\n");
     const izinEl = $("#inet-ek-izinli");
     if (izinEl) izinEl.value = (ayarlar.ek_izinli || []).join("\n");
+    const beyazCr = $("#inet-beyaz-chromium");
+    if (beyazCr) beyazCr.value = (ayarlar.eklenti_beyaz_liste_chromium || []).join("\n");
+    const beyazFf = $("#inet-beyaz-firefox");
+    if (beyazFf) beyazFf.value = (ayarlar.eklenti_beyaz_liste_firefox || []).join("\n");
 
     // 3. Eklenti kimlik özeti
     const bilgiEl = $("#inet-eklenti-bilgi");
@@ -9322,6 +9397,54 @@ function anahtarHucresi(c) {
   return rozet("Kurulu değil", "notr");
 }
 
+function saglikKatmanDugmeleri(c) {
+  const saglik = c.saglik || {};
+  const detay = saglik.detay || {};
+  const katmanlar = [
+    ["ping", "Ping"],
+    ["ssh", "SSH"],
+    ["ssh_sudo", "SSH+Sudo"],
+    ["veyon", "Veyon"],
+  ];
+  const kap = el("div", { class: "saglik-butonlar" });
+  for (const [kod, etiket] of katmanlar) {
+    const durum = saglik[kod] || "bilinmiyor";
+    const sinif = durum === "ok" ? "iyi" : (durum === "hata" ? "kotu" : "notr");
+    const ipucu = kod === "veyon"
+      ? `${detay.veyon || "Veyon durumu"} — Tıklayınca Veyon servisi yeniden başlatılır`
+      : `${detay[kod] || etiket} — Tıklayınca anlık test edilir`;
+    const btn = el("button", {
+      type: "button",
+      class: `saglik-btn ${sinif}`,
+      metin: etiket,
+      title: ipucu,
+      "data-ui-id": `M1-S1-SAGLIK-${kod}-${satirKimligi(c)}`,
+      onclick: async (ev) => {
+        ev.stopPropagation();
+        btn.disabled = true;
+        const eski = btn.textContent;
+        btn.textContent = "…";
+        try {
+          if (kod === "veyon") {
+            const y = await api("/api/saglik-kontrol/veyon-yeniden-baslat", { cihaz_id: c.id });
+            bildir(y.mesaj || "Veyon kontrol edildi.", !y.tamam);
+          } else {
+            await api("/api/saglik-kontrol/calistir", { cihazlar: [c.id], katman: kod });
+          }
+          await Veri.tazele();
+        } catch (hata) {
+          bildir(hata.message, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = eski;
+        }
+      },
+    });
+    kap.append(btn);
+  }
+  return kap;
+}
+
 function gerekenHucresi(c) {
   if (!c.gereken) return rozet("Hazır", "iyi");
   const kap = el("div", { class: "gereken" }, el("span", { metin: c.gereken.metin }));
@@ -9381,6 +9504,7 @@ const m1s1 = {
         { baslik: "Oturum", hucre: (c) => evetHayir(c.ogrenci_oturumu, ["Açık", "orta"], ["Kapalı", "notr"]) },
         { baslik: "Girişte gizli", hucre: (c) => { const r = GIZLEME_ROZETI[c.gizleme_durumu]; return r ? rozet(r[0], r[1]) : rozet("?", "notr"); } },
         { baslik: "Veyon sürümü", hucre: (c) => veyonHucresi(c) },
+        { baslik: "Aktiflik (Ping/SSH/Sudo/Veyon)", hucre: saglikKatmanDugmeleri },
         { baslik: "Kontrol", hucre: (c) => el("div", {}, goreliZaman(c.son_kontrol),
           c.erisim === 0 ? el("span", { class: "alt" }, rozet("Erişilemiyor", "kotu")) : null) },
         { baslik: "Gereken işlem", hucre: gerekenHucresi },
@@ -9407,6 +9531,20 @@ const m1s1 = {
       const hedefler = await onayIste({ islem: "durum", cihazlar: Secim.liste(), baslik: "Durumu kontrol et",
         aciklama: "Seçili bilgisayarlardan salt okunur durum okunur; hiçbir ayar değişmez. Anahtarı kurulu olmayanlarda yalnız erişim ve sunucu kimliği denetlenir." });
       if (hedefler) isBaslat("/api/durum-kontrol", { cihazlar: hedefler });
+    });
+    $("#m1s1-saglik-simdi")?.addEventListener("click", async () => {
+      const btn = $("#m1s1-saglik-simdi");
+      const secili = Secim.liste();
+      btn.disabled = true;
+      try {
+        await api("/api/saglik-kontrol/calistir", { cihazlar: secili });
+        await Veri.tazele();
+        bildir(secili.length ? `${secili.length} bilgisayar için 4 katmanlı kontrol tamamlandı.` : "Yetkili tüm bilgisayarlar kontrol edildi.");
+      } catch (hata) {
+        bildir(hata.message, true);
+      } finally {
+        btn.disabled = false;
+      }
     });
     $("#m1s1-cikar").addEventListener("click", cikarAc);
     $("#m1s1-ekran-kilitle").addEventListener("click", async () => {
@@ -10817,7 +10955,7 @@ const m2s1 = {
           await isBaslat("/api/sinif/masaustu-url", {
             cihazlar: onay,
             baslik: "Ödev ve Sınav Portalı",
-            url: `${location.protocol}//${location.hostname || "ogretmen.lab"}:8090/`,
+            url: "http://odev.ogretmen.lab/",
             otomatik_ac: false,
             klasor: "Okul Kisayollari",
           });
@@ -13908,7 +14046,7 @@ function _m3s1HedefCihazlar() {
 }
 
 function _m3s1PortalBilgisi() {
-  const adres = (odevDurum && odevDurum.adres) || "http://ogretmen.lab:8090/";
+  const adres = (odevDurum && odevDurum.adres) || "http://odev.ogretmen.lab/";
   const adresAdi = (odevDurum && odevDurum.adres_adi) || "ogretmen.lab";
   const ogretmenIp = (odevDurum && odevDurum.ogretmen_ip) || "";
   return { adres, adresAdi, ogretmenIp };
@@ -15219,7 +15357,10 @@ const m5s1 = {
     $("#m5s1-saklama-formu").addEventListener("submit", async (o) => {
       o.preventDefault();
       try {
-        const s = await api("/api/ayarlar", { saklama_adedi: Number($("#m5s1-saklama").value) });
+        const s = await api("/api/ayarlar", {
+          saklama_adedi: Number($("#m5s1-saklama").value),
+          saglik_kontrol_aralik_sn: Number($("#m5s1-saglik-aralik")?.value ?? 180),
+        });
         bildir(`Her bilgisayarda en fazla ${s.saklama_adedi} yedek/karantina kaydı tutulacak.`);
       } catch (hata) { bildir(hata.message, true); }
     });
@@ -15239,6 +15380,7 @@ const m5s1 = {
     try {
       const a = await api("/api/ayarlar");
       $("#m5s1-saklama").value = a.saklama_adedi;
+      if ($("#m5s1-saglik-aralik")) $("#m5s1-saglik-aralik").value = a.saglik_kontrol_aralik_sn ?? 180;
       $("#m5s1-surum").textContent = `Sürüm ${a.versiyon} · ödev arşivi: ${a.odev_dizini} (temizlik ve sıfırlama bu dizine hiçbir zaman dokunmaz)`;
     } catch (hata) { bildir(hata.message, true); }
     await this.yedekleriYukle();
@@ -15774,8 +15916,9 @@ const m5s2 = {
       const slug = kimlikSlug(o.kullanici_adi || o.id);
       const yetkiler = Array.isArray(o.yetkiler) ? o.yetkiler : [];
       const yetkiEtiketi = o.rol === "admin"
-        ? "Tüm Menüler (Tam Yetki)"
+        ? "Tüm Menüler · Tüm Laboratuvarlar (Tam Yetki)"
         : [
+            `Lablar: ${(o.yetkili_lablar && o.yetkili_lablar.length) ? o.yetkili_lablar.join(", ") : "Yetkili lab yok"}`,
             "Sınıf Masası & Temizlik",
             "Ödev & Dosya Dağıt",
             "İşlem Geçmişi",
@@ -15812,6 +15955,20 @@ const m5s2 = {
     const yetkiler = (ogretmen && Array.isArray(ogretmen.yetkiler)) ? ogretmen.yetkiler : [];
     $("#ogf-yetki-paket").checked = yetkiler.includes("paket_gorunum");
     $("#ogf-yetki-komut").checked = yetkiler.includes("komut_gonder");
+    const yetkiliLablar = new Set((ogretmen && Array.isArray(ogretmen.yetkili_lablar)) ? ogretmen.yetkili_lablar : []);
+    const bilinenLablar = new Set([...Veri.labler(), ...yetkiliLablar]);
+    if (!bilinenLablar.size) bilinenLablar.add("Laboratuvar");
+    const labKap = $("#ogf-lablar-liste");
+    if (labKap) {
+      labKap.replaceChildren(...[...bilinenLablar].sort((a, b) => a.localeCompare(b, "tr")).map((lab) =>
+        el("label", { class: "onay-kutusu satir-ici" },
+          el("input", { type: "checkbox", class: "ogf-lab-kutu", value: lab, checked: yetkiliLablar.has(lab) }),
+          el("span", { metin: lab })
+        )
+      ));
+    }
+    const ekLabEl = $("#ogf-lab-ek");
+    if (ekLabEl) ekLabEl.value = "";
     $("#ogf-yetkiler-alan").hidden = $("#ogf-rol").value === "admin";
     $("#ogretmen-penceresi").showModal();
   },
@@ -15825,14 +15982,20 @@ const m5s2 = {
     const yetkiler = [];
     if ($("#ogf-yetki-paket").checked) yetkiler.push("paket_gorunum");
     if ($("#ogf-yetki-komut").checked) yetkiler.push("komut_gonder");
+    const labSet = new Set($$(".ogf-lab-kutu").filter((k) => k.checked).map((k) => k.value));
+    for (const ek of ($("#ogf-lab-ek")?.value || "").split(",")) {
+      const temiz = ek.trim();
+      if (temiz) labSet.add(temiz);
+    }
+    const yetkili_lablar = [...labSet];
     try {
       if (duzenlenenOgretmen) {
-        const govde = { ad_soyad, brans, rol, yetkiler };
+        const govde = { ad_soyad, brans, rol, yetkiler, yetkili_lablar };
         if (parola) govde.parola = parola;
         await api(`/api/ogretmenler/${duzenlenenOgretmen.id}`, govde, "PATCH");
         bildir("Öğretmen bilgileri güncellendi.");
       } else {
-        await api("/api/ogretmenler", { kullanici_adi, ad_soyad, brans, rol, parola, yetkiler });
+        await api("/api/ogretmenler", { kullanici_adi, ad_soyad, brans, rol, parola, yetkiler, yetkili_lablar });
         bildir("Yeni öğretmen hesabı oluşturuldu.");
       }
       $("#ogretmen-penceresi").close();

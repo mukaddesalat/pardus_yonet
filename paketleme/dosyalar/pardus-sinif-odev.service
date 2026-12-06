@@ -16,7 +16,7 @@ User=pardus-odev
 Group=pardus-odev
 EnvironmentFile=/etc/pardus-sinif-yonetimi/ortam
 Environment=PSY_ODEV_DIZINI=/var/lib/pardus-sinif-odev
-Environment=PSY_ODEV_ADRES=0.0.0.0
+Environment=PSY_ODEV_ADRES=127.0.0.1
 Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=PYTHONUNBUFFERED=1
 WorkingDirectory=/opt/pardus-sinif-yonetimi

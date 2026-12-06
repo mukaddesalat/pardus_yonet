@@ -567,7 +567,7 @@ function _m3s1HedefCihazlar() {
 }
 
 function _m3s1PortalBilgisi() {
-  const adres = (odevDurum && odevDurum.adres) || "http://ogretmen.lab:8090/";
+  const adres = (odevDurum && odevDurum.adres) || "http://odev.ogretmen.lab/";
   const adresAdi = (odevDurum && odevDurum.adres_adi) || "ogretmen.lab";
   const ogretmenIp = (odevDurum && odevDurum.ogretmen_ip) || "";
   return { adres, adresAdi, ogretmenIp };

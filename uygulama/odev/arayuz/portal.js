@@ -141,7 +141,7 @@ function girisYapildi(ben) {
     return;
   }
   sinavRozetiniGuncelle();
-  if (window.location.hash === "#sinav") {
+  if (window.location.hash === "#sinav" || window.location.hostname.startsWith("sinav.")) {
     sinavlariYukle(false);
     if (typeof suremiKontrol === "function") suremiKontrol();
     return;

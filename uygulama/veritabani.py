@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS cihaz (
     harita_y         REAL,                      -- sınıf haritasındaki dikey konum (px)
     ses_durumu       TEXT,                      -- JSON: sessiz / kısık / geri durumu
     internet_durumu  TEXT,                      -- JSON: eklenti / kategori kısıt durumu
+    saglik_durumu    TEXT,                      -- JSON: {ping, ssh, ssh_sudo, veyon, zaman}
     UNIQUE(ip, ssh_port)
 );
 
@@ -133,8 +134,9 @@ CREATE TABLE IF NOT EXISTS ogretmen (
     brans         TEXT NOT NULL DEFAULT '',
     parola_ozeti  TEXT NOT NULL,
     rol           TEXT NOT NULL DEFAULT 'standart', -- 'admin' | 'standart'
-    yetkiler      TEXT NOT NULL DEFAULT '{}',       -- JSON: {"paket_gorunum": bool, "komut_gonder": bool}
-    aktif         INTEGER NOT NULL DEFAULT 1,
+    yetkiler       TEXT NOT NULL DEFAULT '{}',       -- JSON: {"paket_gorunum": bool, "komut_gonder": bool}
+    yetkili_lablar TEXT NOT NULL DEFAULT '[]',       -- JSON: ["Lab 1", ...]
+    aktif          INTEGER NOT NULL DEFAULT 1,
     olusturma     TEXT NOT NULL,
     son_giris     TEXT
 );
@@ -163,24 +165,16 @@ _YERLESIK_KOMUTLAR = [
         "Veyon Servisini Kontrol Et ve Başlat (Ayağa Kaldır)",
         "Veyon & Servis",
         (
-            "if systemctl is-active --quiet veyon && pgrep -x veyon-service >/dev/null; then\n"
-            "  echo \"OK: Veyon servisi ve arka plan süreçleri çalışıyor (aktif).\"\n"
-            "  systemctl is-enabled --quiet veyon 2>/dev/null || (systemctl enable veyon 2>/dev/null && echo \"Veyon servisi otomatik başlatmaya alındı.\")\n"
+            "systemctl unmask veyon 2>/dev/null || true\n"
+            "systemctl enable veyon 2>/dev/null || true\n"
+            "systemctl restart veyon 2>/dev/null || systemctl restart veyon-service 2>/dev/null || true\n"
+            "sleep 1\n"
+            "if systemctl is-active --quiet veyon || systemctl is-active --quiet veyon-service; then\n"
+            "  echo \"BAŞARILI: Veyon servisi yeniden başlatıldı ve aktif.\"\n"
             "else\n"
-            "  echo \"UYARI: Veyon servisi çalışmıyor veya durdurulmuş! Ayağa kaldırılıyor...\"\n"
-            "  systemctl unmask veyon 2>/dev/null || true\n"
-            "  systemctl enable veyon 2>/dev/null || true\n"
-            "  systemctl restart veyon 2>/dev/null || systemctl restart veyon-service 2>/dev/null || true\n"
-            "  sleep 1\n"
-            "  if (systemctl is-active --quiet veyon || systemctl is-active --quiet veyon-service) && (pgrep -x veyon-service >/dev/null || pgrep -x veyon-server >/dev/null); then\n"
-            "    echo \"BAŞARILI: Veyon servisi ayağa kaldırıldı ve aktif duruma getirildi.\"\n"
-            "  elif systemctl is-active --quiet veyon || systemctl is-active --quiet veyon-service; then\n"
-            "    echo \"BAŞARILI: Veyon servisi başlatıldı (active).\"\n"
-            "  else\n"
-            "    echo \"HATA: Veyon servisi başlatılamadı!\"\n"
-            "    systemctl status veyon --no-pager -n 5 2>/dev/null || true\n"
-            "    exit 1\n"
-            "  fi\n"
+            "  echo \"HATA: Veyon servisi başlatılamadı!\"\n"
+            "  systemctl status veyon --no-pager -n 5 2>/dev/null || true\n"
+            "  exit 1\n"
             "fi"
         ),
         "Öğrencinin Veyon servisini kapatması durumunda servisi kontrol eder; kapalıysa servisi etkinleştirip anında ayağa kaldırır.",
@@ -279,6 +273,10 @@ _EK_SUTUNLAR = {
         "harita_y": "REAL",
         "ses_durumu": "TEXT",
         "internet_durumu": "TEXT",
+        "saglik_durumu": "TEXT",
+    },
+    "ogretmen": {
+        "yetkili_lablar": "TEXT",
     },
     "is_kaydi": {
         "ogretmen_kullanici": "TEXT",
@@ -299,6 +297,8 @@ def _goc(vt: sqlite3.Connection) -> None:
             continue
         # Parameterized table info query via SQLite table-valued pragma function
         mevcut = {s[0] for s in vt.execute("SELECT name FROM pragma_table_info(?)", (tablo,))}
+        if not mevcut:
+            continue
         for ad, tip in sutunlar.items():
             if not _GECERLI_KIMLIK.match(ad) or tip.upper() not in _GECERLI_TIPLER:
                 continue
@@ -649,11 +649,31 @@ def _yetki_listesi_norm(yetkiler, rol: str = "standart") -> list[str]:
     return []
 
 
+def _yetkili_lablar_norm(lablar, rol: str = "standart") -> list[str]:
+    if rol == "admin":
+        return []
+    if isinstance(lablar, str):
+        try:
+            lablar = json.loads(lablar)
+        except ValueError:
+            lablar = [x.strip() for x in lablar.split(",") if x.strip()]
+    if not isinstance(lablar, (list, tuple, set)):
+        return []
+    sonuc, goruldu = [], set()
+    for l in lablar:
+        temiz = str(l or "").strip()
+        if temiz and temiz not in goruldu:
+            goruldu.add(temiz)
+            sonuc.append(temiz)
+    return sonuc
+
+
 def _ogretmen_sozluk(satir, gizli_kaldir: bool = True) -> dict:
     o = dict(satir)
     if gizli_kaldir:
         o.pop("parola_ozeti", None)
     o["yetkiler"] = _yetki_listesi_norm(o.get("yetkiler"), o.get("rol", "standart"))
+    o["yetkili_lablar"] = _yetkili_lablar_norm(o.get("yetkili_lablar"), o.get("rol", "standart"))
     o["aktif"] = bool(o.get("aktif", 1))
     return o
 
@@ -681,7 +701,8 @@ def _admin_sayisi() -> int:
 
 def ogretmen_ekle(kullanici_adi: str, ad_soyad: str, parola_ozeti: str,
                   rol: str = "standart", brans: str = "",
-                  yetkiler: list | dict | None = None) -> dict:
+                  yetkiler: list | dict | None = None,
+                  yetkili_lablar: list | str | None = None) -> dict:
     k_adi = (kullanici_adi or "").strip().lower()
     if not k_adi:
         raise ValueError("Kullanıcı adı boş olamaz")
@@ -690,11 +711,12 @@ def ogretmen_ekle(kullanici_adi: str, ad_soyad: str, parola_ozeti: str,
     yeni_id = "ogr_" + uuid.uuid4().hex[:10]
     rol_norm = "admin" if rol == "admin" else "standart"
     yetki_json = json.dumps(_yetki_listesi_norm(yetkiler, rol_norm), ensure_ascii=False)
+    lab_json = json.dumps(_yetkili_lablar_norm(yetkili_lablar, rol_norm), ensure_ascii=False)
     calistir(
-        "INSERT INTO ogretmen(id, kullanici_adi, ad_soyad, brans, parola_ozeti, rol, yetkiler, aktif, olusturma) "
-        "VALUES(?, ?, ?, ?, ?, ?, ?, 1, ?)",
+        "INSERT INTO ogretmen(id, kullanici_adi, ad_soyad, brans, parola_ozeti, rol, yetkiler, yetkili_lablar, aktif, olusturma) "
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
         (yeni_id, k_adi, (ad_soyad or k_adi).strip(), (brans or "").strip(),
-         parola_ozeti, rol_norm, yetki_json, simdi()),
+         parola_ozeti, rol_norm, yetki_json, lab_json, simdi()),
     )
     return ogretmen_getir(yeni_id)
 
@@ -716,6 +738,11 @@ def ogretmen_guncelle(ogretmen_id: str, **alanlar) -> dict | None:
         hedef_rol = guncel.get("rol", mevcut["rol"])
         guncel["yetkiler"] = json.dumps(
             _yetki_listesi_norm(alanlar["yetkiler"], hedef_rol), ensure_ascii=False
+        )
+    if "yetkili_lablar" in alanlar and alanlar["yetkili_lablar"] is not None:
+        hedef_rol = guncel.get("rol", mevcut["rol"])
+        guncel["yetkili_lablar"] = json.dumps(
+            _yetkili_lablar_norm(alanlar["yetkili_lablar"], hedef_rol), ensure_ascii=False
         )
     if "parola_ozeti" in alanlar and alanlar["parola_ozeti"]:
         guncel["parola_ozeti"] = alanlar["parola_ozeti"]

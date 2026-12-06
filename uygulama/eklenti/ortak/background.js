@@ -127,7 +127,7 @@ function urlEngelKontrol(urlStr, kurallar) {
   }
 
   if (kurallar.kip === "beyaz_liste") {
-    if (yerelUrlMi(urlStr) || host === "ogretmen.lab") return null;
+    if (yerelUrlMi(urlStr) || host === "ogretmen.lab" || host.endsWith(".ogretmen.lab")) return null;
     return {
       alan: host,
       kategori: kurallar.sinav_modu ? "sinav_kilidi" : "beyaz_liste",
@@ -185,7 +185,7 @@ function dnrKurallarUret(kurallar) {
       priority: 100,
       action: { type: "allow" },
       condition: {
-        regexFilter: "^https?://(localhost|127\\.0\\.0\\.1|ogretmen\\.lab|10\\.[0-9.]+|192\\.168\\.[0-9.]+|172\\.(1[6-9]|2[0-9]|3[01])\\.[0-9.]+)(:[0-9]+)?(/.*)?$",
+        regexFilter: "^https?://(localhost|127\\.0\\.0\\.1|([a-z0-9-]+\\.)*ogretmen\\.lab|10\\.[0-9.]+|192\\.168\\.[0-9.]+|172\\.(1[6-9]|2[0-9]|3[01])\\.[0-9.]+)(:[0-9]+)?(/.*)?$",
         resourceTypes: ["main_frame", "sub_frame", "xmlhttprequest", "media", "websocket", "other"],
       },
     });

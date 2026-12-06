@@ -892,6 +892,15 @@ class CihazTablosu {
     const imlecSon = odak ? document.activeElement.selectionEnd : null;
     const filtreli = this.filtreli();
     const gorunen = this.gorunen();
+    const secilebilir = gorunen.filter((c) => !c.korunan);
+    const tumSecilebilir = filtreli.filter((c) => !c.korunan);
+    const ustSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+      "data-ui-id": "M0-S2-B11", disabled: !tumSecilebilir.length,
+      onclick: () => { for (const c of tumSecilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+    const ustKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+      "data-ui-id": "M0-S2-B12", disabled: !tumSecilebilir.some((c) => Secim.kume.has(c.id)),
+      onclick: () => { for (const c of tumSecilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+
     const ust = el("div", { class: "tablo-ust" },
       el("input", { type: "search", id: `${this.kap.id}-ara`, placeholder: "Ad, IP veya kimlik ara",
         value: this.arama, "data-ui-id": "M0-S2-B9", "aria-label": "Tabloda ara",
@@ -900,11 +909,12 @@ class CihazTablosu {
         el("input", { type: "checkbox", checked: this.yalnizSecili, "data-ui-id": "M0-S2-B10",
           onchange: (o) => { this.yalnizSecili = o.target.checked; this.sayfaNo = 0; this.ciz(); } }),
         "Yalnız seçilileri göster"),
+      ustSecBtn,
+      ustKaldirBtn,
       ...(this.ayar.ustEk ? this.ayar.ustEk() : []),
       el("span", { class: "bosluk" }),
       el("span", { class: "ipucu", metin: `${filtreli.length} kayıt` }));
 
-    const secilebilir = gorunen.filter((c) => !c.korunan);
     const hepsi = secilebilir.length && secilebilir.every((c) => Secim.kume.has(c.id));
     const baslikKutusu = el("input", { type: "checkbox", "data-ui-id": "M0-S2-B4",
       "aria-label": "Görünen satırları seç", checked: Boolean(hepsi),

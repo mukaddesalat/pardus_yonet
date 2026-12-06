@@ -238,6 +238,14 @@ const SinifHaritasi = {
       el("span", { class: "bosluk" }));
 
     if (!this.duzenlemeModu) {
+      const secilebilir = cihazlar.filter((c) => !c.korunan);
+      const tumSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+        "data-ui-id": "M1-S1-H-SEC", disabled: !secilebilir.length,
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+      const tumKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+        "data-ui-id": "M1-S1-H-KALDIR", disabled: !secilebilir.some((c) => Secim.kume.has(c.id)),
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+      aracCubugu.append(tumSecBtn, tumKaldirBtn);
       aracCubugu.append(
         el("span", { class: "ipucu", metin: "İpucu: Seçmek için tıklayın veya boş alanda sürükleyerek alan seçin." }),
         dugme("✏️ Yerleşimi Düzenle", "M1-S1-B28", () => this.duzenlemeyeBasla(), "ikincil kucuk")
@@ -373,6 +381,14 @@ const SinifHaritasi = {
     }
 
     if (!this.duzenlemeModu) {
+      const secilebilir = cihazlar.filter((c) => !c.korunan);
+      const tumSecBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Tümünü Seç",
+        "data-ui-id": "M1-S1-H-SEC", disabled: !secilebilir.length,
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, true); Secim.bildir(); } });
+      const tumKaldirBtn = el("button", { type: "button", class: "ikincil kucuk", metin: "Seçimi Kaldır",
+        "data-ui-id": "M1-S1-H-KALDIR", disabled: !secilebilir.some((c) => Secim.kume.has(c.id)),
+        onclick: () => { for (const c of secilebilir) Secim.sec(c.id, false); Secim.bildir(); } });
+      aracCubugu.append(tumSecBtn, tumKaldirBtn);
       this._alanSecimBagla(tuval, kartElemanlari);
     }
 

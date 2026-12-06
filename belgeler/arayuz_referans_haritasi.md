@@ -1,6 +1,6 @@
 # Arayüz referans haritası (M / S / B)
 
-Sürüm 0.10.2. **Otomatik üretildi** (`python araclar/referans_haritasi.py`); kaynak `uygulama/arayuz/referans.js`. Elle düzenlemeyin.
+Sürüm 0.11.0. **Otomatik üretildi** (`python araclar/referans_haritasi.py`); kaynak `uygulama/arayuz/referans.js`. Elle düzenlemeyin.
 
 - **M** = menü, **S** = sayfa, **B** = düğme. Tam kod: `M2-S1-B3`.
 - Satır düğmeleri satırdaki bilgisayarın (veya öğrenci/ödev/iş) kimliğiyle biter: `M2-S1-B4-LAB01`. Tabloda `<kimlik>` diye gösterilir.
@@ -42,6 +42,8 @@ M2-S1-B4-LAB01: bu satırda düğme yerine yalnız uyarı görünsün.
 | `M0-S2-B8` | Sonraki tablo sayfası | Tablo sayfalaması |
 | `M0-S2-B9` | Tablo arama kutusu | Ad, IP veya bilgisayar adına göre süzer (seçimi değiştirmez) |
 | `M0-S2-B10` | Yalnız seçilileri göster | Tabloyu seçili bilgisayarlarla sınırlar |
+| `M0-S2-B11` | Tümünü seç | Filtrelenmiş tüm uygun bilgisayarları seçer (tablo ve kutucuk) |
+| `M0-S2-B12` | Seçimi kaldır | Filtrelenmiş bilgisayarların seçimini kaldırır |
 
 ### M0-S3 — Onay penceresi
 
@@ -125,6 +127,7 @@ Tek envanter: ekran kutucukları veya tablo; durumlar renk ve simgeyle (hazır, 
 | `M1-S1-B49` | Tarayıcı eklentisini kaldır | Öğrenci bilgisayarlarından kısıt eklentisini ve politikalarını temizler |
 | `M1-S1-B50` | AMO imzalı Firefox .xpi yükle | Standart Firefox sürümleri için imzalı eklenti paketi yükler |
 | `M1-S1-B51` | AMO .xpi paketini kaldır | Yüklü AMO paketini silip yerel Firefox-ESR dağıtımına döner |
+| `M1-S1-B52` | 4 katmanlı hızlı kontrol | Ping, SSH, SSH+Sudo ve Veyon servisi durumlarını anlık denetler |
 
 ### M1-S2 — Bilgisayarları Hazırla
 

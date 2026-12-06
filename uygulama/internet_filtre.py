@@ -185,6 +185,19 @@ def alan_listesi_temizle(girdi: list[str] | str | None) -> list[str]:
     return sonuc
 
 
+def _eklenti_id_temizle(girdi: list[str] | str | None) -> list[str]:
+    if not girdi:
+        return []
+    parcalar = re.split(r"[\s,;]+", girdi) if isinstance(girdi, str) else girdi
+    sonuc, goruldu = [], set()
+    for p in parcalar:
+        temiz = str(p or "").strip()
+        if temiz and re.match(r"^[a-zA-Z0-9._@\-]+$", temiz) and temiz not in goruldu:
+            goruldu.add(temiz)
+            sonuc.append(temiz)
+    return sonuc
+
+
 def ayarlar_oku() -> dict:
     varsayilan = {
         "ek_engelli": [],
@@ -192,6 +205,8 @@ def ayarlar_oku() -> dict:
         "son_kip": "kara_liste",
         "son_kategoriler": ["yapay_zeka", "oyun", "video", "sosyal_medya", "vpn_proxy"],
         "gizli_sekme_engelle": True,
+        "eklenti_beyaz_liste_chromium": [],
+        "eklenti_beyaz_liste_firefox": [],
     }
     ham = veritabani.ayar_oku("internet_filtre_ayar")
     if not ham:
@@ -206,6 +221,8 @@ def ayarlar_oku() -> dict:
             "son_kip": veri.get("son_kip") if veri.get("son_kip") in ("acik", "kara_liste", "beyaz_liste") else "kara_liste",
             "son_kategoriler": [k for k in (veri.get("son_kategoriler") or []) if k in KATEGORILER],
             "gizli_sekme_engelle": bool(veri.get("gizli_sekme_engelle", True)),
+            "eklenti_beyaz_liste_chromium": _eklenti_id_temizle(veri.get("eklenti_beyaz_liste_chromium")),
+            "eklenti_beyaz_liste_firefox": _eklenti_id_temizle(veri.get("eklenti_beyaz_liste_firefox")),
         }
     except ValueError:
         return varsayilan
@@ -217,6 +234,8 @@ def ayarlar_kaydet(
     son_kip: str | None = None,
     son_kategoriler: list[str] | None = None,
     gizli_sekme_engelle: bool | None = None,
+    eklenti_beyaz_liste_chromium: list[str] | str | None = None,
+    eklenti_beyaz_liste_firefox: list[str] | str | None = None,
 ) -> dict:
     mevcut = ayarlar_oku()
     if ek_engelli is not None:
@@ -229,6 +248,10 @@ def ayarlar_kaydet(
         mevcut["son_kategoriler"] = [k for k in son_kategoriler if k in KATEGORILER]
     if gizli_sekme_engelle is not None:
         mevcut["gizli_sekme_engelle"] = bool(gizli_sekme_engelle)
+    if eklenti_beyaz_liste_chromium is not None:
+        mevcut["eklenti_beyaz_liste_chromium"] = _eklenti_id_temizle(eklenti_beyaz_liste_chromium)
+    if eklenti_beyaz_liste_firefox is not None:
+        mevcut["eklenti_beyaz_liste_firefox"] = _eklenti_id_temizle(eklenti_beyaz_liste_firefox)
     veritabani.ayar_yaz("internet_filtre_ayar", json.dumps(mevcut, ensure_ascii=False))
     return mevcut
 
@@ -280,19 +303,23 @@ def kural_paketi_derle(
         portal_ad = (veritabani.ayar_oku("adres_adi") or odev_ortak.VARSAYILAN_AD).lower()
     except Exception:
         portal_ad = "ogretmen.lab"
-    for zorunlu in ("localhost", "127.0.0.1", portal_ad):
+    for zorunlu in ("localhost", "127.0.0.1", portal_ad, f"odev.{portal_ad}", f"sinav.{portal_ad}"):
         if zorunlu not in izinli:
             izinli.append(zorunlu)
+    ogretmen_ip = ""
     try:
         from . import ag
         ogretmen_ip = ((ag.varsayilan_ag() or {}).get("adres") or "").strip()
         if ogretmen_ip and not ogretmen_ip.startswith("127.") and ogretmen_ip not in izinli:
             izinli.append(ogretmen_ip)
+        elif ogretmen_ip.startswith("127."):
+            ogretmen_ip = ""
     except Exception:
         pass
 
     okul = veritabani.okul_bilgisi()
     kimlikler = paketle.eklenti_kimlikleri(ayarlar.VERI_DIZINI)
+    kayitli_ayar = ayarlar_oku()
 
     return {
         "kip": kip_norm,
@@ -311,4 +338,8 @@ def kural_paketi_derle(
         "firefox_gecko_id": kimlikler["firefox_gecko_id"],
         "surum": kimlikler["surum"],
         "guncelleme": veritabani.simdi(),
+        "eklenti_beyaz_liste_chromium": kayitli_ayar["eklenti_beyaz_liste_chromium"],
+        "eklenti_beyaz_liste_firefox": kayitli_ayar["eklenti_beyaz_liste_firefox"],
+        "portal_ad": portal_ad,
+        "ogretmen_ip": ogretmen_ip,
     }

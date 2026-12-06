@@ -2521,3 +2521,14 @@ body:has(.demo-serit) .yan-menu { top: var(--serit, 34px); height: calc(100vh - 
 .kucuk-sayi { width: 90px; }
 .oturum-cevaplar-liste { max-height: 55vh; overflow-y: auto; padding-right: 4px; }
 dialog.genis { width: min(760px, 94vw); }
+
+.saglik-butonlar { display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
+.saglik-btn {
+  border: 1px solid transparent; border-radius: 6px; padding: 2px 7px; font-size: 0.74rem;
+  font-weight: 600; cursor: pointer; line-height: 1.3; white-space: nowrap;
+}
+.saglik-btn.iyi { background: #DCFCE7; color: #166534; border-color: #86EFAC; }
+.saglik-btn.kotu { background: #FEE2E2; color: #991B1B; border-color: #FCA5A5; }
+.saglik-btn.notr { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+.saglik-btn:hover:not(:disabled) { filter: brightness(0.95); }
+.saglik-btn:disabled { opacity: 0.6; cursor: wait; }

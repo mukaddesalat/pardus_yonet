@@ -224,11 +224,13 @@ class TestUzakSinifSifirIptables:
             r_kara = uzak_sinif.internet(kural)
             assert r_kara["tamam"] is True and r_kara["kip"] == "kara_liste"
             cr_kur = json.loads((ch_pol / "pardus-lab-kurallar.json").read_text(encoding="utf-8"))
-            assert "chatgpt.com" in cr_kur["URLBlocklist"]
+            assert "URLBlocklist" not in cr_kur
+            assert cr_kur["PasswordManagerEnabled"] is False
             assert cr_kur["IncognitoModeAvailability"] == 1
             assert cr_kur["BrowserSignin"] == 0
             assert cr_kur["SyncDisabled"] is True
             assert cr_kur["3rdparty"]["extensions"][meta["chromium_ext_id"]]["kip"] == "kara_liste"
+            assert "chatgpt.com" in cr_kur["3rdparty"]["extensions"][meta["chromium_ext_id"]]["engelli_alanlar"]
 
             ff_kara = json.loads(ff_pol.read_text(encoding="utf-8"))
             assert ff_kara["policies"]["DisableFirefoxAccounts"] is True
@@ -241,8 +243,9 @@ class TestUzakSinifSifirIptables:
             r_beyaz = uzak_sinif.internet(internet_filtre.kural_paketi_derle(kip="beyaz_liste", sinav_modu=True))
             assert r_beyaz["tamam"] is True and r_beyaz["kip"] == "beyaz_liste"
             cr_sinav = json.loads((ch_pol / "pardus-lab-kurallar.json").read_text(encoding="utf-8"))
-            assert cr_sinav["URLBlocklist"] == ["*"]
-            assert "ogretmen.lab" in cr_sinav["URLAllowlist"]
+            assert "URLBlocklist" not in cr_sinav
+            assert "URLAllowlist" not in cr_sinav
+            assert "ogretmen.lab" in cr_sinav["3rdparty"]["extensions"][meta["chromium_ext_id"]]["izinli_alanlar"]
 
             # 4. Serbest (Açık)
             r_acik = uzak_sinif.internet({"kip": "acik"})

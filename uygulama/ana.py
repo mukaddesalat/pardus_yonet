@@ -22,8 +22,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import (ag, anahtar, ayarlar, debpaket, envanter, gorunum, guc, guc_ayar, guvenlik, hazirlik,
-               internet_filtre, isler, kesif, komutlar, paketler, profil, secim, sinif_araclari,
-               sistem_yedek, ssh_araclari, tekillestirme, temizlik, veritabani, veyon, yedekler, yonetim)
+               internet_filtre, isler, kesif, komutlar, paketler, profil, saglik_kontrol, secim,
+               sinif_araclari, sistem_yedek, ssh_araclari, tekillestirme, temizlik, veritabani, veyon,
+               yedekler, yonetim)
 from .eklenti import paketle as eklenti_paketle
 from .odev import ortak as odev_ortak
 from .odev import sinavlar
@@ -47,7 +48,11 @@ async def yasam_dongusu(_uygulama: FastAPI):
         kod = guvenlik.kurulum_kodu_uret()
         log.warning("İlk kurulum bekleniyor. Kurulum kodu: %s "
                     "(dosya: %s)", kod, ayarlar.veri_yollari()["kurulum_kodu"])
-    yield
+    saglik_gorev = asyncio.create_task(saglik_kontrol.periyodik_dongu())
+    try:
+        yield
+    finally:
+        saglik_gorev.cancel()
 
 
 uygulama = FastAPI(title="Pardus Sınıf Yönetimi", docs_url=None, redoc_url=None,
@@ -258,6 +263,7 @@ class ParolaDegistirIstek(OnayliIstek):
 
 class AyarIstek(BaseModel):
     saklama_adedi: int = Field(ge=1, le=30)
+    saglik_kontrol_aralik_sn: int | None = Field(default=None, ge=0, le=3600)
 
 
 class DuvarGorselIstek(BaseModel):
@@ -356,6 +362,8 @@ class InternetAyarIstek(BaseModel):
     son_kip: str | None = None
     son_kategoriler: list[str] | None = None
     gizli_sekme_engelle: bool | None = None
+    eklenti_beyaz_liste_chromium: list[str] | str | None = None
+    eklenti_beyaz_liste_firefox: list[str] | str | None = None
 
 
 class InternetUygulaIstek(CihazListesiIstek):
@@ -469,6 +477,7 @@ class OgretmenEkleIstek(BaseModel):
     rol: str = "standart"
     brans: str = "Bilişim Teknolojileri"
     yetkiler: list[str] = []
+    yetkili_lablar: list[str] = []
 
 
 class OgretmenGuncelleIstek(BaseModel):
@@ -476,6 +485,7 @@ class OgretmenGuncelleIstek(BaseModel):
     rol: str | None = None
     brans: str | None = None
     yetkiler: list[str] | None = None
+    yetkili_lablar: list[str] | None = None
     parola: str | None = None
 
 
@@ -592,6 +602,7 @@ def _is_baslat(tip: str, parametreler: dict, cihaz_idler: list[str], coro_fabrik
     if not ipler:
         raise HTTPException(422, "Seçili bilgisayarlar envanterde bulunamadı")
     ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    guvenlik.cihaz_yetki_kontrol(ogr, cihaz_idler)
     is_id = veritabani.is_olustur(tip, {**parametreler, "hedefler": hedef_ozeti}, ipler, ogretmen=ogr)
     isler.baslat(is_id, tip, lambda iptal: coro_fabrikasi(is_id, iptal))
     return {"is_id": is_id, "hedef_sayisi": len(ipler)}
@@ -604,7 +615,8 @@ def _onay_gerekli(onay: bool, metin: str = "Bu işlem için açık onay gereklid
 
 @uygulama.get("/api/ozet", dependencies=[korumali])
 async def ozet():
-    cihazlar = veritabani.cihazlar()
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    cihazlar = [c for c in veritabani.cihazlar() if guvenlik.lab_yetkili_mi(ogr, c.get("grup"))]
     bos, _ = _ogretmen_disk()
     return {
         "cihaz_sayisi": len(cihazlar),
@@ -629,26 +641,34 @@ def _ogretmen_disk():
 
 @uygulama.get("/api/cihazlar", dependencies=[korumali])
 async def cihaz_listesi():
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
     paket = veyon.secili_paket()
     hedef = paket["surum"] if paket else None
-    return [secim.gorunum(c, hedef) for c in veritabani.cihazlar()]
+    return [secim.gorunum(c, hedef) for c in veritabani.cihazlar() if guvenlik.lab_yetkili_mi(ogr, c.get("grup"))]
 
 
 @uygulama.post("/api/secim/ozet", dependencies=[korumali])
 async def secim_ozeti(istek: SecimOzetIstek):
     if istek.islem not in secim.ISLEMLER:
         raise HTTPException(422, "Bilinmeyen işlem")
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    guvenlik.cihaz_yetki_kontrol(ogr, istek.cihazlar)
     return await secim.ozet(istek.cihazlar, istek.islem, istek.canli)
 
 
 @uygulama.post("/api/erisim", dependencies=[korumali])
 async def erisim(istek: CihazListesiIstek):
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    guvenlik.cihaz_yetki_kontrol(ogr, istek.cihazlar)
     return await secim.erisim_dene(istek.cihazlar)
 
 
 @uygulama.post("/api/cihazlar", dependencies=[korumali])
 async def cihaz_ekle(istek: CihazEkleIstek):
     """Yalnız kayıt oluşturur: bağlantı, hesap değişikliği veya kurulum başlatmaz."""
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    if not guvenlik.lab_yetkili_mi(ogr, istek.grup):
+        raise HTTPException(403, f"'{istek.grup or 'Laboratuvar'}' laboratuvarına cihaz ekleme yetkiniz yok.")
     try:
         cihaz_id = envanter.cihaz_ekle(istek.ip, istek.port, istek.etiket, istek.grup,
                                        istek.baglanti_hesabi, istek.korunan, istek.hostname)
@@ -661,6 +681,10 @@ async def cihaz_ekle(istek: CihazEkleIstek):
 async def cihaz_duzenle(cihaz_id: str, istek: CihazDuzenleIstek):
     if isler.aktif_is_var_mi():
         raise HTTPException(409, "Devam eden bir iş var; önce bitmesini bekleyin")
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    guvenlik.cihaz_yetki_kontrol(ogr, [cihaz_id])
+    if istek.grup is not None and not guvenlik.lab_yetkili_mi(ogr, istek.grup):
+        raise HTTPException(403, f"'{istek.grup}' laboratuvarına taşıma yetkiniz yok.")
     try:
         return await asyncio.to_thread(envanter.cihaz_duzenle, cihaz_id, istek.model_dump(exclude_unset=True))
     except envanter.EnvanterHatasi as hata:
@@ -1434,6 +1458,8 @@ async def internet_ayar_kaydet(istek: InternetAyarIstek):
         son_kip=istek.son_kip,
         son_kategoriler=istek.son_kategoriler,
         gizli_sekme_engelle=istek.gizli_sekme_engelle,
+        eklenti_beyaz_liste_chromium=istek.eklenti_beyaz_liste_chromium,
+        eklenti_beyaz_liste_firefox=istek.eklenti_beyaz_liste_firefox,
     )
 
 
@@ -1473,6 +1499,11 @@ async def internet_eklenti_uc(istek: EklentiIstek):
     if eylem not in ("kur", "kaldir", "durum"):
         raise HTTPException(422, "Geçersiz eklenti eylemi (kur, kaldir veya durum)")
     kimlikler = eklenti_paketle.eklenti_kimlikleri(ayarlar.VERI_DIZINI)
+    ayar = internet_filtre.ayarlar_oku()
+    portal_ad = (odev_vt.ayar_oku("adres_adi") or odev_ortak.VARSAYILAN_AD).strip().lower()
+    ogretmen_ip = ((ag.varsayilan_ag() or {}).get("adres") or "").strip()
+    if ogretmen_ip.startswith("127."):
+        ogretmen_ip = ""
     tip = f"sinif_eklenti_{eylem}"
     return _is_baslat(
         tip,
@@ -1482,7 +1513,14 @@ async def internet_eklenti_uc(istek: EklentiIstek):
             is_id,
             istek.cihazlar,
             "eklenti",
-            {"eylem": eylem, "firefox_gecko_id": kimlikler["firefox_gecko_id"]},
+            {
+                "eylem": eylem,
+                "firefox_gecko_id": kimlikler["firefox_gecko_id"],
+                "eklenti_beyaz_liste_chromium": ayar["eklenti_beyaz_liste_chromium"],
+                "eklenti_beyaz_liste_firefox": ayar["eklenti_beyaz_liste_firefox"],
+                "portal_ad": portal_ad,
+                "ogretmen_ip": ogretmen_ip,
+            },
             iptal,
         ),
     )
@@ -1549,8 +1587,7 @@ async def sinif_sinav_baslat(istek: SinavBaslatIstek):
         raise HTTPException(hata.kod, hata.mesaj)
 
     adres_adi = (odev_vt.ayar_oku("adres_adi") or odev_ortak.VARSAYILAN_AD).strip().lower()
-    port = "" if odev_ortak.PORTAL_PORTU == 80 else f":{odev_ortak.PORTAL_PORTU}"
-    portal_url = f"http://{adres_adi}{port}/#sinav"
+    portal_url = f"http://sinav.{adres_adi}/"
     ag_bilgi = ag.varsayilan_ag() or {}
     ogretmen_ip = (ag_bilgi.get("adres") or "").strip()
     if ogretmen_ip.startswith("127."):
@@ -1797,16 +1834,54 @@ async def is_iptal(is_id: str):
 
 # ---- M5-S1 Ayarlar & M5-S2 Okul / Öğretmen Yönetimi ----
 
+class SaglikKontrolIstek(BaseModel):
+    cihazlar: list[str] = []
+    katman: str | None = None
+
+
+class VeyonHizliRestartIstek(BaseModel):
+    cihaz_id: str
+
+
+@uygulama.post("/api/saglik-kontrol/calistir", dependencies=[korumali])
+async def saglik_kontrol_calistir(istek: SaglikKontrolIstek):
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    if istek.cihazlar:
+        guvenlik.cihaz_yetki_kontrol(ogr, istek.cihazlar)
+        hedefler = istek.cihazlar
+    else:
+        hedefler = [c["id"] for c in veritabani.cihazlar()
+                    if guvenlik.lab_yetkili_mi(ogr, c.get("grup")) and not c.get("korunan")]
+    if istek.katman and istek.katman not in saglik_kontrol.GECERLI_KATMANLAR:
+        raise HTTPException(422, "Geçersiz sağlık kontrolü katmanı")
+    if len(hedefler) == 1 and istek.katman:
+        sonuc = {hedefler[0]: await saglik_kontrol.tek_cihaz_kontrol(hedefler[0], istek.katman)}
+    else:
+        sonuc = await saglik_kontrol.tum_cihazlari_kontrol_et(hedefler)
+    return {"tamam": True, "sonuclar": sonuc}
+
+
+@uygulama.post("/api/saglik-kontrol/veyon-yeniden-baslat", dependencies=[korumali])
+async def saglik_veyon_yeniden_baslat(istek: VeyonHizliRestartIstek):
+    ogr = _aktif_ogretmen_ctx.get() or guvenlik.aktif_ogretmen()
+    guvenlik.cihaz_yetki_kontrol(ogr, [istek.cihaz_id])
+    return await saglik_kontrol.veyon_hizli_yeniden_baslat(istek.cihaz_id)
+
+
 @uygulama.get("/api/ayarlar", dependencies=[korumali])
 async def ayarlari_oku():
     return {"saklama_adedi": veritabani.saklama_adedi(), "versiyon": ayarlar.VERSIYON,
+            "saglik_kontrol_aralik_sn": saglik_kontrol.aralik_saniye_oku(),
             "odev_dizini": str(odev_ortak.ODEV_DIZINI), "okul": veritabani.okul_bilgisi()}
 
 
 @uygulama.post("/api/ayarlar", dependencies=[korumali])
 async def ayarlari_yaz(istek: AyarIstek):
     veritabani.ayar_yaz("saklama_adedi", str(istek.saklama_adedi))
-    return {"saklama_adedi": istek.saklama_adedi}
+    aralik = saglik_kontrol.aralik_saniye_oku()
+    if istek.saglik_kontrol_aralik_sn is not None:
+        aralik = saglik_kontrol.aralik_saniye_yaz(istek.saglik_kontrol_aralik_sn)
+    return {"saklama_adedi": istek.saklama_adedi, "saglik_kontrol_aralik_sn": aralik}
 
 
 class SistemYedekOlusturIstek(BaseModel):
@@ -1952,7 +2027,8 @@ async def ogretmen_ekle_uc(istek: OgretmenEkleIstek):
         ozet = guvenlik.bcrypt_ozet(istek.parola)
         return veritabani.ogretmen_ekle(
             kullanici_adi=istek.kullanici_adi, ad_soyad=istek.ad_soyad,
-            parola_ozeti=ozet, rol=istek.rol, brans=istek.brans, yetkiler=istek.yetkiler)
+            parola_ozeti=ozet, rol=istek.rol, brans=istek.brans,
+            yetkiler=istek.yetkiler, yetkili_lablar=istek.yetkili_lablar)
     except ValueError as hata:
         raise HTTPException(422, str(hata))
 
@@ -1963,7 +2039,8 @@ async def ogretmen_guncelle_uc(ogretmen_id: str, istek: OgretmenGuncelleIstek):
         ozet = guvenlik.bcrypt_ozet(istek.parola) if istek.parola else None
         return veritabani.ogretmen_guncelle(
             ogretmen_id, ad_soyad=istek.ad_soyad, rol=istek.rol,
-            brans=istek.brans, yetkiler=istek.yetkiler, parola_ozeti=ozet)
+            brans=istek.brans, yetkiler=istek.yetkiler,
+            yetkili_lablar=istek.yetkili_lablar, parola_ozeti=ozet)
     except ValueError as hata:
         raise HTTPException(422, str(hata))
 

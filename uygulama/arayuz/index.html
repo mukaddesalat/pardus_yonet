@@ -196,6 +196,7 @@
 
         <div class="arac-cubugu">
           <button id="m1s1-durum" type="button" class="birincil" data-ui-id="M1-S1-B3">🔄 Bilgisayar Durumlarını Yenile</button>
+          <button id="m1s1-saglik-simdi" type="button" class="ikincil" data-ui-id="M1-S1-B52">🩺 4 Katmanlı Hızlı Kontrol</button>
           <details class="envanter-cekmece">
             <summary class="dugme ikincil">⚙️ Envanter &amp; Bilgisayar Ekle / Çıkar</summary>
             <div class="arac-cubugu envanter-cekmece-ici">
@@ -622,7 +623,7 @@
               <div>
                 <strong style="color: #065F46; font-size: 0.92rem;">Ödev Teslim Portalı ve Okul Kısayolları Garantisi</strong>
                 <p style="margin: 2px 0 0; font-size: 0.82rem; color: #047857;">
-                  Temizlik tamamlandığında <code>http://ogretmen.lab:8090/</code> (Ödev Teslim Portalı), EBA ve Pardus kısayolları öğrencinin sık kullanılanlar çubuğundaki <strong>“🏫 Okul Kısayolları”</strong> klasörüne otomatik olarak eklenir.
+                  Temizlik tamamlandığında <code>http://odev.ogretmen.lab/</code> (Ödev Portalı) ve <code>http://sinav.ogretmen.lab/</code> (Sınav Portalı) kısayolları öğrencinin sık kullanılanlar çubuğundaki <strong>“Sınıf Portalları”</strong> klasörüne otomatik olarak eklenir.
                 </p>
               </div>
             </div>
@@ -1311,7 +1312,7 @@
                 </div>
                 <div class="dagitim-giris-grubu">
                   <input id="m3s1-url-baslik" type="text" maxlength="60" placeholder="Bağlantı adı (örn. Ödev Teslim Portalı)" aria-label="Kısayol adı">
-                  <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://ogretmen.lab:8090/ veya https://..." aria-label="Web adresi">
+                  <input id="m3s1-url-adres" type="url" maxlength="500" placeholder="http://odev.ogretmen.lab/ veya https://..." aria-label="Web adresi">
                 </div>
                 <label class="onay-kutusu"><input id="m3s1-url-otomatik-ac" type="checkbox" checked>
                   🚀 Gönderince öğrenci ekranlarında tarayıcıyı (<strong>Chromium / Firefox</strong>) hemen aç</label>
@@ -1628,6 +1629,8 @@ sudo bash yedekten-kur.sh</pre>
           <form id="m5s1-saklama-formu" class="satir-form">
             <label for="m5s1-saklama">Her öğrenci bilgisayarında tutulacak profil yedeği / karantina sayısı</label>
             <input id="m5s1-saklama" type="number" min="1" max="30" required>
+            <label for="m5s1-saglik-aralik">Periyodik aktiflik kontrolü (sn, 0 = kapalı)</label>
+            <input id="m5s1-saglik-aralik" type="number" min="0" max="3600" value="180">
             <button type="submit" class="birincil" data-ui-id="M5-S1-B1">Kaydet</button>
           </form>
           <p class="ipucu">Profil yedekleri ve temizlik karantinası öğrenci bilgisayarında tutulur; en eski yedekler belirlenen sınırı aşınca kendiliğinden silinir.</p>
@@ -1985,7 +1988,7 @@ sudo bash yedekten-kur.sh</pre>
       </div>
 
       <p id="inet-beyaz-not" class="uyari-kutusu" hidden>
-        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalı (<code>ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
+        🔒 <strong>Beyaz Liste Kipi:</strong> Öğrenci portalları (<code>odev.ogretmen.lab</code>, <code>sinav.ogretmen.lab</code>) ve yerel ağ adresleri her zaman açık tutulur. İsterseniz aşağıya ek izinli eğitim siteleri ekleyebilirsiniz.
       </p>
 
       <div id="inet-kategoriler-bolum" class="ust-bosluk">
@@ -2014,8 +2017,20 @@ sudo bash yedekten-kur.sh</pre>
 
     <div id="inet-panel-eklenti" hidden>
       <dl id="inet-eklenti-bilgi" class="paket-bilgi"></dl>
+      <div class="kart ust-bosluk">
+        <h3 class="sifir-alt">🛡️ İzinli Eklenti Beyaz Listesi ve Kurulum Kilidi</h3>
+        <p class="ipucu">Öğrenci tarayıcılarına yeni eklenti kurulumu engellenir ve aşağıdaki listede olmayan harici eklentiler profillerden temizlenir. İsteğe bağlı izinli ek eklenti kimliklerini (her satıra bir ID) girebilirsiniz.</p>
+        <div class="izgara-2">
+          <label>İzinli Chromium Eklenti ID'leri
+            <textarea id="inet-beyaz-chromium" rows="2" placeholder="cjpalhdlnbpafiamejdnhcphjbkeiagm"></textarea>
+          </label>
+          <label>İzinli Firefox Gecko ID'leri
+            <textarea id="inet-beyaz-firefox" rows="2" placeholder="uBlock0@raymondhill.net"></textarea>
+          </label>
+        </div>
+      </div>
       <div class="arac-cubugu ust-bosluk">
-        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Öğrenci Tarayıcılarına Kur / Güncelle</button>
+        <button id="inet-eklenti-kur" type="button" class="birincil" data-ui-id="M1-S1-B47">📥 Kur, Harici Eklentileri Temizle &amp; Kilitle</button>
         <button id="inet-eklenti-durum" type="button" class="ikincil" data-ui-id="M1-S1-B48">🔍 Durumu Denetle</button>
         <button id="inet-eklenti-kaldir" type="button" class="tehlikeli" data-ui-id="M1-S1-B49">🗑️ Eklentiyi Kaldır</button>
       </div>
@@ -2226,11 +2241,17 @@ sudo bash yedekten-kur.sh</pre>
       <input id="ogf-parola" type="password" autocomplete="new-password" placeholder="En az 8 karakter">
     </div>
     <fieldset id="ogf-yetkiler-alan" class="ust-bosluk">
-      <legend>Standart öğretmen için ek menü yetkileri</legend>
+      <legend>Standart öğretmen için yetkiler ve laboratuvarlar</legend>
       <label class="onay-kutusu"><input id="ogf-yetki-paket" type="checkbox" value="paket_gorunum">
         Paket Kurulumu ve Görünüm Ayarları</label>
       <label class="onay-kutusu"><input id="ogf-yetki-komut" type="checkbox" value="komut_gonder">
         SSH Komut Gönder &amp; Komut Mağazası</label>
+      <div class="ust-bosluk">
+        <strong class="kucuk">Yetkili Laboratuvarlar</strong>
+        <p class="ipucu sifir-ust">İşaretlenmeyen laboratuvardaki bilgisayarlar bu öğretmenden gizlenir.</p>
+        <div id="ogf-lablar-liste" class="dugme-grubu"></div>
+        <input id="ogf-lab-ek" type="text" class="ust-bosluk" maxlength="120" placeholder="Ek laboratuvar adı (virgülle ayırın, örn. Lab 1, Lab 2)">
+      </div>
     </fieldset>
     <p id="ogf-hata" class="hata" role="alert" hidden></p>
     <div class="pencere-butonlar">

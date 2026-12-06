@@ -56,7 +56,7 @@ def _ayarlari_yukle() -> dict:
         except ValueError:
             aglar = []
         ad = (vt.ayar_oku("adres_adi") or ortak.VARSAYILAN_AD).lower()
-        _ag_onbellek.update(zaman=time.monotonic(), aglar=aglar, adlar={ad, "localhost"})
+        _ag_onbellek.update(zaman=time.monotonic(), aglar=aglar, adlar={ad, f"odev.{ad}", f"sinav.{ad}", "localhost"})
     return _ag_onbellek
 
 
@@ -130,7 +130,9 @@ uygulama = FastAPI(title="Ödev Teslim", docs_url=None, redoc_url=None, openapi_
 
 @uygulama.middleware("http")
 async def koruma(istek: Request, devam):
-    ip = istek.client.host if istek.client else ""
+    ham_ip = istek.client.host if istek.client else ""
+    xff = (istek.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    ip = xff if (ham_ip in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and xff) else ham_ip
     if not istemci_izinli_mi(ip):
         return JSONResponse({"detail": "Bu adrese yalnız laboratuvar ağından erişilebilir."},
                             status_code=403)

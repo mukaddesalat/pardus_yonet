@@ -75,9 +75,19 @@ const InternetKisitPanel = {
 
     $("#inet-btn-serbest")?.addEventListener("click", () => this._serbestBirak(dlg));
 
-    $("#inet-eklenti-kur")?.addEventListener("click", () =>
-      this._eklentiIsi("kur", "Öğrenci tarayıcılarına kısıt eklentisi kur",
-        "Chromium (.crx / politika) ve Firefox-ESR (.xpi / politika) için Lab Kaptanı İnternet Kısıtı eklentisi SSH ile kurulur/güncellenir."));
+    $("#inet-eklenti-kur")?.addEventListener("click", async () => {
+      try {
+        await api("/api/internet/ayarlar", {
+          eklenti_beyaz_liste_chromium: this._satirListesi($("#inet-beyaz-chromium")?.value),
+          eklenti_beyaz_liste_firefox: this._satirListesi($("#inet-beyaz-firefox")?.value),
+        });
+      } catch (hata) {
+        bildir(hata.message, true);
+        return;
+      }
+      await this._eklentiIsi("kur", "Öğrenci tarayıcılarına eklenti kur, kilitle ve temizle",
+        "Lab Kaptanı eklentisi kurulur, yeni eklenti ekleme engellenir ve beyaz listede olmayan mevcut eklentiler öğrenci profillerinden temizlenir.");
+    });
 
     $("#inet-eklenti-durum")?.addEventListener("click", () =>
       this._eklentiIsi("durum", "Tarayıcı eklentisi durumunu denetle",
@@ -211,6 +221,10 @@ const InternetKisitPanel = {
     if (engEl) engEl.value = (ayarlar.ek_engelli || []).join("\n");
     const izinEl = $("#inet-ek-izinli");
     if (izinEl) izinEl.value = (ayarlar.ek_izinli || []).join("\n");
+    const beyazCr = $("#inet-beyaz-chromium");
+    if (beyazCr) beyazCr.value = (ayarlar.eklenti_beyaz_liste_chromium || []).join("\n");
+    const beyazFf = $("#inet-beyaz-firefox");
+    if (beyazFf) beyazFf.value = (ayarlar.eklenti_beyaz_liste_firefox || []).join("\n");
 
     // 3. Eklenti kimlik özeti
     const bilgiEl = $("#inet-eklenti-bilgi");

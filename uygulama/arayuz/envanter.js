@@ -40,6 +40,54 @@ function anahtarHucresi(c) {
   return rozet("Kurulu değil", "notr");
 }
 
+function saglikKatmanDugmeleri(c) {
+  const saglik = c.saglik || {};
+  const detay = saglik.detay || {};
+  const katmanlar = [
+    ["ping", "Ping"],
+    ["ssh", "SSH"],
+    ["ssh_sudo", "SSH+Sudo"],
+    ["veyon", "Veyon"],
+  ];
+  const kap = el("div", { class: "saglik-butonlar" });
+  for (const [kod, etiket] of katmanlar) {
+    const durum = saglik[kod] || "bilinmiyor";
+    const sinif = durum === "ok" ? "iyi" : (durum === "hata" ? "kotu" : "notr");
+    const ipucu = kod === "veyon"
+      ? `${detay.veyon || "Veyon durumu"} — Tıklayınca Veyon servisi yeniden başlatılır`
+      : `${detay[kod] || etiket} — Tıklayınca anlık test edilir`;
+    const btn = el("button", {
+      type: "button",
+      class: `saglik-btn ${sinif}`,
+      metin: etiket,
+      title: ipucu,
+      "data-ui-id": `M1-S1-SAGLIK-${kod}-${satirKimligi(c)}`,
+      onclick: async (ev) => {
+        ev.stopPropagation();
+        btn.disabled = true;
+        const eski = btn.textContent;
+        btn.textContent = "…";
+        try {
+          if (kod === "veyon") {
+            const y = await api("/api/saglik-kontrol/veyon-yeniden-baslat", { cihaz_id: c.id });
+            bildir(y.mesaj || "Veyon kontrol edildi.", !y.tamam);
+          } else {
+            await api("/api/saglik-kontrol/calistir", { cihazlar: [c.id], katman: kod });
+          }
+          await Veri.tazele();
+        } catch (hata) {
+          bildir(hata.message, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = eski;
+        }
+      },
+    });
+    kap.append(btn);
+  }
+  return kap;
+}
+
 function gerekenHucresi(c) {
   if (!c.gereken) return rozet("Hazır", "iyi");
   const kap = el("div", { class: "gereken" }, el("span", { metin: c.gereken.metin }));
@@ -99,6 +147,7 @@ const m1s1 = {
         { baslik: "Oturum", hucre: (c) => evetHayir(c.ogrenci_oturumu, ["Açık", "orta"], ["Kapalı", "notr"]) },
         { baslik: "Girişte gizli", hucre: (c) => { const r = GIZLEME_ROZETI[c.gizleme_durumu]; return r ? rozet(r[0], r[1]) : rozet("?", "notr"); } },
         { baslik: "Veyon sürümü", hucre: (c) => veyonHucresi(c) },
+        { baslik: "Aktiflik (Ping/SSH/Sudo/Veyon)", hucre: saglikKatmanDugmeleri },
         { baslik: "Kontrol", hucre: (c) => el("div", {}, goreliZaman(c.son_kontrol),
           c.erisim === 0 ? el("span", { class: "alt" }, rozet("Erişilemiyor", "kotu")) : null) },
         { baslik: "Gereken işlem", hucre: gerekenHucresi },
@@ -125,6 +174,20 @@ const m1s1 = {
       const hedefler = await onayIste({ islem: "durum", cihazlar: Secim.liste(), baslik: "Durumu kontrol et",
         aciklama: "Seçili bilgisayarlardan salt okunur durum okunur; hiçbir ayar değişmez. Anahtarı kurulu olmayanlarda yalnız erişim ve sunucu kimliği denetlenir." });
       if (hedefler) isBaslat("/api/durum-kontrol", { cihazlar: hedefler });
+    });
+    $("#m1s1-saglik-simdi")?.addEventListener("click", async () => {
+      const btn = $("#m1s1-saglik-simdi");
+      const secili = Secim.liste();
+      btn.disabled = true;
+      try {
+        await api("/api/saglik-kontrol/calistir", { cihazlar: secili });
+        await Veri.tazele();
+        bildir(secili.length ? `${secili.length} bilgisayar için 4 katmanlı kontrol tamamlandı.` : "Yetkili tüm bilgisayarlar kontrol edildi.");
+      } catch (hata) {
+        bildir(hata.message, true);
+      } finally {
+        btn.disabled = false;
+      }
     });
     $("#m1s1-cikar").addEventListener("click", cikarAc);
     $("#m1s1-ekran-kilitle").addEventListener("click", async () => {

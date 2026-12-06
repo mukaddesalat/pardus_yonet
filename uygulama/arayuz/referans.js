@@ -14,7 +14,7 @@
 "use strict";
 
 window.PSY_REFERANS = {
-  surum: "0.10.2",
+  surum: "0.11.0",
   uygulama: "Lab Kaptanı",
   // ikon: ortak.js IKONLAR içindeki ad (yalnız görsel; kod ve işlev değişmez)
   menuler: [
@@ -82,6 +82,8 @@ window.PSY_REFERANS = {
     "M0-S2-B8": ["Sonraki tablo sayfası", "Tablo sayfalaması"],
     "M0-S2-B9": ["Tablo arama kutusu", "Ad, IP veya bilgisayar adına göre süzer (seçimi değiştirmez)"],
     "M0-S2-B10": ["Yalnız seçilileri göster", "Tabloyu seçili bilgisayarlarla sınırlar"],
+    "M0-S2-B11": ["Tümünü seç", "Filtrelenmiş tüm uygun bilgisayarları seçer (tablo ve kutucuk)"],
+    "M0-S2-B12": ["Seçimi kaldır", "Filtrelenmiş bilgisayarların seçimini kaldırır"],
     "M0-S3-B1": ["Onayla ve başlat", "Onay penceresindeki kesin hedef listesiyle işi başlatır"],
     "M0-S3-B2": ["Vazgeç", "Onay penceresini kapatır; hiçbir şey yapılmaz"],
     "M0-S3-B3": ["Onay kutusu", "Yıkıcı işlemlerde “okudum, onaylıyorum” kutusu"],
@@ -142,6 +144,7 @@ window.PSY_REFERANS = {
     "M1-S1-B49": ["Tarayıcı eklentisini kaldır", "Öğrenci bilgisayarlarından kısıt eklentisini ve politikalarını temizler"],
     "M1-S1-B50": ["AMO imzalı Firefox .xpi yükle", "Standart Firefox sürümleri için imzalı eklenti paketi yükler"],
     "M1-S1-B51": ["AMO .xpi paketini kaldır", "Yüklü AMO paketini silip yerel Firefox-ESR dağıtımına döner"],
+    "M1-S1-B52": ["4 katmanlı hızlı kontrol", "Ping, SSH, SSH+Sudo ve Veyon servisi durumlarını anlık denetler"],
 
     "M1-S2-B1": ["Kimlikleri oku (adım 1)", "Parola göndermeden bilgisayarın SSH kimliğini (parmak izi) okur"],
     "M1-S2-B2": ["Onayla (adım 1)", "Okunan kimlikleri onaylar (klon kimlik uyarısıyla)"],

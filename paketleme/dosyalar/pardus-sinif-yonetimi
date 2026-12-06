@@ -5,7 +5,10 @@
 PY=/opt/pardus-sinif-yonetimi/python/bin/python3
 [ -r /etc/pardus-sinif-yonetimi/ortam ] && . /etc/pardus-sinif-yonetimi/ortam
 PORT="${PSY_PORT:-8080}"
-ADRES="http://127.0.0.1:${PORT}/"
+ADRES="http://admin.ogretmen.lab/"
+if ! "$PY" -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:80/api/saglik', timeout=1)" >/dev/null 2>&1; then
+    ADRES="http://127.0.0.1:${PORT}/"
+fi
 
 # Komut satırı yedekleme / geri yükleme kısayolu:
 #   sudo pardus-sinif-yonetimi --yedekle [hedef_klasor_veya_dosya]

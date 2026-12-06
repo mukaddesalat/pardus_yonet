@@ -940,9 +940,10 @@ def eklenti_yonet(p: dict | str = "durum") -> dict:
             pol = ff.get("policies") or {}
             if isinstance(pol.get("ExtensionSettings"), dict):
                 pol["ExtensionSettings"].pop(gecko_id, None)
+                pol["ExtensionSettings"].pop("*", None)
                 if not pol["ExtensionSettings"]:
                     pol.pop("ExtensionSettings", None)
-            for anahtar in ("WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS", "DisableFirefoxAccounts"):
+            for anahtar in ("WebsiteFilter", "DisablePrivateBrowsing", "DNSOverHTTPS", "DisableFirefoxAccounts", "OfferToSaveLogins", "PasswordManagerEnabled", "ManagedBookmarks"):
                 pol.pop(anahtar, None)
             if pol:
                 _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
@@ -1034,15 +1035,29 @@ def eklenti_yonet(p: dict | str = "durum") -> dict:
         if not ext_id:
             return {"hata": "Eklenti meta.json eksik (chromium_ext_id bulunamadı)"}
 
-        # Chromium / Chrome: ExtensionSettings force_installed + DoH kapalı
+        beyaz_cr = list(p.get("eklenti_beyaz_liste_chromium") or [])
+        beyaz_ff = list(p.get("eklenti_beyaz_liste_firefox") or [])
+        portal_ad = str(p.get("portal_ad") or "ogretmen.lab").strip().lower()
+        ogretmen_ip = str(p.get("ogretmen_ip") or "").strip()
+        if ogretmen_ip:
+            _portal_hosts_guncelle(portal_ad, ogretmen_ip)
+        cr_bookmarks, ff_bookmarks = _portal_yer_imleri(portal_ad)
+
+        # Harici eklentileri öğrenci profillerinden temizle
+        silinen_eklenti = _harici_eklentileri_temizle(
+            {ext_id, *beyaz_cr}, {gecko_id, *beyaz_ff}
+        )
+
+        # Chromium / Chrome: ExtensionSettings (force_installed + * blocked + beyaz liste) + şifre yöneticisi kapalı + yer imleri
         cr_politika = {
-            "ExtensionSettings": {
-                ext_id: {
-                    "installation_mode": "force_installed",
-                    "update_url": f"file://{EKLENTI_KOK}/update.xml",
-                }
-            },
+            "ExtensionSettings": _extension_settings_olustur(
+                ext_id,
+                {"installation_mode": "force_installed", "update_url": f"file://{EKLENTI_KOK}/update.xml"},
+                beyaz_cr,
+            ),
             "DnsOverHttpsMode": "off",
+            "PasswordManagerEnabled": False,
+            "ManagedBookmarks": cr_bookmarks,
         }
         for d in _chromium_hedef_dizinleri():
             _atomik_json_yaz(d / "pardus-lab-eklenti.json", cr_politika, izin=0o644)
@@ -1050,12 +1065,16 @@ def eklenti_yonet(p: dict | str = "durum") -> dict:
         # Firefox / Firefox-ESR: policies.json birleştir + imzasızsa AutoConfig ekle
         ff = _firefox_policies_oku()
         pol = ff["policies"]
-        ext_ayar = pol.setdefault("ExtensionSettings", {})
-        ext_ayar[gecko_id] = {
-            "installation_mode": "force_installed",
-            "install_url": f"file://{EKLENTI_KOK}/firefox.xpi",
-        }
+        pol["ExtensionSettings"] = _extension_settings_olustur(
+            gecko_id,
+            {"installation_mode": "force_installed", "install_url": f"file://{EKLENTI_KOK}/firefox.xpi"},
+            beyaz_ff,
+        )
         pol["DNSOverHTTPS"] = {"Enabled": False}
+        pol["OfferToSaveLogins"] = False
+        pol["PasswordManagerEnabled"] = False
+        pol["ManagedBookmarks"] = ff_bookmarks
+        pol.pop("WebsiteFilter", None)
         _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
 
         if not ff_imzali:
@@ -1137,7 +1156,17 @@ def internet(p: dict | str = "kisitla") -> dict:
     }
 
     # 1. Chromium / Chrome yönetilen kural politikası + eklenti 3rdparty depolaması
-    cr_politika: dict = {}
+    #    URLBlocklist / URLAllowlist eklenmez: filtreleme yalnız eklentide yapılır ki engellendi.html görünsün.
+    portal_ad = str(p.get("portal_ad") or "ogretmen.lab").strip().lower()
+    ogretmen_ip = str(p.get("ogretmen_ip") or "").strip()
+    if ogretmen_ip:
+        _portal_hosts_guncelle(portal_ad, ogretmen_ip)
+    cr_bookmarks, ff_bookmarks = _portal_yer_imleri(portal_ad)
+
+    cr_politika: dict = {
+        "PasswordManagerEnabled": False,
+        "ManagedBookmarks": cr_bookmarks,
+    }
     if kip == "acik":
         cr_politika["DnsOverHttpsMode"] = "automatic"
     else:
@@ -1146,13 +1175,6 @@ def internet(p: dict | str = "kisitla") -> dict:
         cr_politika["SyncDisabled"] = True
         if gizli_engelle:
             cr_politika["IncognitoModeAvailability"] = 1
-        if kip == "beyaz_liste":
-            cr_politika["URLBlocklist"] = ["*"]
-            cr_politika["URLAllowlist"] = sorted(set(["localhost", "127.0.0.1", "ogretmen.lab", *izinli]))
-        elif engelli:
-            cr_politika["URLBlocklist"] = engelli
-            if izinli:
-                cr_politika["URLAllowlist"] = izinli
 
     if ext_id:
         cr_politika["3rdparty"] = {"extensions": {ext_id: kural_verisi}}
@@ -1160,12 +1182,15 @@ def internet(p: dict | str = "kisitla") -> dict:
     for d in _chromium_hedef_dizinleri():
         _atomik_json_yaz(d / "pardus-lab-kurallar.json", cr_politika, izin=0o644)
 
-    # 2. Firefox yönetilen depolama + WebsiteFilter politikası
+    # 2. Firefox yönetilen depolama (WebsiteFilter yok; engelleme yalnız eklentide)
     _firefox_managed_yaz(gecko_id, kural_verisi)
     ff = _firefox_policies_oku()
     pol = ff["policies"]
+    pol.pop("WebsiteFilter", None)
+    pol["OfferToSaveLogins"] = False
+    pol["PasswordManagerEnabled"] = False
+    pol["ManagedBookmarks"] = ff_bookmarks
     if kip == "acik":
-        pol.pop("WebsiteFilter", None)
         pol.pop("DisablePrivateBrowsing", None)
         pol.pop("DisableFirefoxAccounts", None)
     else:
@@ -1175,21 +1200,6 @@ def internet(p: dict | str = "kisitla") -> dict:
             pol["DisablePrivateBrowsing"] = True
         else:
             pol.pop("DisablePrivateBrowsing", None)
-        istisnalar = []
-        for a in ["localhost", "127.0.0.1", "ogretmen.lab", *izinli]:
-            for kalip in _ff_kalip(a):
-                if kalip not in istisnalar:
-                    istisnalar.append(kalip)
-        if kip == "beyaz_liste":
-            pol["WebsiteFilter"] = {"Block": ["<all_urls>"], "Exceptions": istisnalar}
-        else:
-            engeller = []
-            for a in engelli:
-                engeller.extend(_ff_kalip(a))
-            if engeller:
-                pol["WebsiteFilter"] = {"Block": engeller[:950], "Exceptions": istisnalar}
-            else:
-                pol.pop("WebsiteFilter", None)
 
     if pol:
         _atomik_json_yaz(FIREFOX_POLITIKA_YOLU, {"policies": pol}, izin=0o644)
@@ -1254,15 +1264,118 @@ def _ogrenci_sahip_yap(hedef: Path, bilgi, izin: int = 0o644) -> None:
 
 
 
+def _portal_yer_imleri(portal_ad: str = "ogretmen.lab") -> tuple[list[dict], list[dict]]:
+    """Chromium ve Firefox ManagedBookmarks formatında sık kullanılanlar döner (admin hariç)."""
+    temiz_ad = (portal_ad or "ogretmen.lab").strip().lower()
+    odev_url = f"http://odev.{temiz_ad}/"
+    sinav_url = f"http://sinav.{temiz_ad}/"
+    cr_bookmarks = [{
+        "toplevel_name": "Sınıf Portalları",
+    }, {
+        "name": "Ödev Portalı",
+        "url": odev_url,
+    }, {
+        "name": "Sınav Portalı",
+        "url": sinav_url,
+    }]
+    ff_bookmarks = [
+        {"Title": "Ödev Portalı", "URL": odev_url, "Placement": "toolbar", "Folder": "Sınıf Portalları"},
+        {"Title": "Sınav Portalı", "URL": sinav_url, "Placement": "toolbar", "Folder": "Sınıf Portalları"},
+    ]
+    return cr_bookmarks, ff_bookmarks
+
+
+def _portal_hosts_guncelle(portal_ad: str, ogretmen_ip: str) -> None:
+    temiz_ad = (portal_ad or "ogretmen.lab").strip().lower()
+    ip = (ogretmen_ip or "").strip()
+    if not ip or ip.startswith("127."):
+        return
+    for ad in (temiz_ad, f"odev.{temiz_ad}", f"sinav.{temiz_ad}"):
+        try:
+            hosts_ekle({"ip": ip, "ad": ad})
+        except Exception:
+            pass
+
+
+def _harici_eklentileri_temizle(izinli_chromium: set[str], izinli_firefox: set[str]) -> int:
+    """Öğrenci tarayıcı profillerindeki izinli olmayan mevcut eklentileri kaldırır."""
+    silinen = 0
+    try:
+        bilgi = _ogrenci_bilgi()
+        ev = Path(bilgi.pw_dir) if bilgi else Path("/home", PROFIL)
+    except Exception:
+        ev = Path("/home", PROFIL)
+    if not ev.is_dir():
+        return 0
+
+    for kok_goreli in (".config/chromium", ".config/google-chrome"):
+        tar_kok = ev / kok_goreli
+        if not tar_kok.is_dir():
+            continue
+        for ext_kok in tar_kok.glob("*/Extensions"):
+            if not ext_kok.is_dir():
+                continue
+            for oge in ext_kok.iterdir():
+                if oge.name not in izinli_chromium and oge.name != "Temp":
+                    try:
+                        if oge.is_dir():
+                            shutil.rmtree(oge, ignore_errors=True)
+                        else:
+                            oge.unlink(missing_ok=True)
+                        silinen += 1
+                    except OSError:
+                        pass
+
+    ff_kok = ev / ".mozilla" / "firefox"
+    if ff_kok.is_dir():
+        for ext_kok in ff_kok.glob("*/extensions"):
+            if not ext_kok.is_dir():
+                continue
+            for oge in ext_kok.iterdir():
+                ad_kok = oge.stem if oge.suffix == ".xpi" else oge.name
+                if ad_kok not in izinli_firefox and oge.name not in izinli_firefox:
+                    try:
+                        if oge.is_dir():
+                            shutil.rmtree(oge, ignore_errors=True)
+                        else:
+                            oge.unlink(missing_ok=True)
+                        silinen += 1
+                    except OSError:
+                        pass
+    return silinen
+
+
+def _extension_settings_olustur(ana_id: str, ana_ayar: dict, beyaz_liste: list[str] | None = None) -> dict:
+    ayar = {
+        "*": {"installation_mode": "blocked"},
+        ana_id: ana_ayar,
+    }
+    for ek_id in (beyaz_liste or []):
+        temiz = str(ek_id or "").strip()
+        if temiz and temiz != ana_id and temiz != "*":
+            ayar[temiz] = {"installation_mode": "allowed"}
+    return ayar
+
+
 def _masaustu_guvenli_yap(hedef: Path, ortam: dict | None) -> None:
     """GNOME ve XFCE masaüstlerinde .desktop başlatıcısını güvenilir (trusted) olarak işaretler."""
-    if not ortam:
-        return
     gio = _arac("gio")
     if not gio:
         return
+    etkin_ortam = dict(ortam or {})
+    if not etkin_ortam.get("DBUS_SESSION_BUS_ADDRESS"):
+        try:
+            bilgi = _ogrenci_bilgi()
+            if bilgi:
+                bus_yol = f"/run/user/{bilgi.pw_uid}/bus"
+                if os.path.exists(bus_yol):
+                    etkin_ortam["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_yol}"
+        except Exception:
+            pass
+    if not etkin_ortam:
+        return
     try:
-        _calistir(_ogrenci_komutu([gio, "set", str(hedef), "metadata::trusted", "true"], ortam))
+        _calistir(_ogrenci_komutu([gio, "set", str(hedef), "metadata::trusted", "true"], etkin_ortam))
     except Exception:
         pass
 

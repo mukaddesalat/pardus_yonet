@@ -331,14 +331,14 @@
   },
   {
     "id": "veyon-servis-ac",
-    "ad": "Veyon Servisini Kontrol Et ve Başlat",
+    "ad": "Veyon Servisini Yeniden Başlat ve Onar",
     "kategori": "veyon",
     "risk": "degisiklik",
-    "ozet": "Öğrenciler Veyon servisini kapattığında servisi unmask/enable yapıp anında yeniden ayağa kaldırır.",
+    "ozet": "Veyon servisini aktif olsa bile yeniden başlatır (görüntü aktarım donmalarını giderir) ve etkinleştirir.",
     "yazar": "Pardus Lab Ekibi",
-    "surum": "1.2.0",
+    "surum": "1.3.0",
     "sudo": true,
     "parametreler": [],
-    "betik": "if systemctl is-active --quiet veyon && pgrep -x veyon-service >/dev/null; then\n  echo '::psy:bilgi=Veyon servisi zaten aktif ve çalışıyor.'\n  echo 'OK: Veyon servisi ve arka plan süreçleri çalışıyor (aktif).'\nelse\n  echo '::psy:bilgi=Veyon servisi kapalı; yeniden ayağa kaldırılıyor...'\n  systemctl unmask veyon 2>/dev/null || true\n  systemctl enable veyon 2>/dev/null || true\n  systemctl restart veyon 2>/dev/null || systemctl restart veyon-service 2>/dev/null || true\n  sleep 1\n  if systemctl is-active --quiet veyon || systemctl is-active --quiet veyon-service; then\n    echo '::psy:sonuc=ok'\n    echo 'BAŞARILI: Veyon servisi ayağa kaldırıldı ve aktif duruma getirildi.'\n  else\n    echo 'HATA: Veyon servisi başlatılamadı!'\n    systemctl status veyon --no-pager -n 5 2>/dev/null || true\n    exit 1\n  fi\nfi"
+    "betik": "echo '::psy:bilgi=Veyon servisi yeniden başlatılıyor...'\nsystemctl unmask veyon 2>/dev/null || true\nsystemctl enable veyon 2>/dev/null || true\nsystemctl restart veyon 2>/dev/null || systemctl restart veyon-service 2>/dev/null || true\nsleep 1\nif systemctl is-active --quiet veyon || systemctl is-active --quiet veyon-service; then\n  echo '::psy:sonuc=ok'\n  echo 'BAŞARILI: Veyon servisi yeniden başlatıldı ve aktif durumda.'\nelse\n  echo 'HATA: Veyon servisi başlatılamadı!'\n  systemctl status veyon --no-pager -n 5 2>/dev/null || true\n  exit 1\nfi\n"
   }
 ]

@@ -60,17 +60,21 @@ PYTHON
     fi
     printf 'PSY_PORT=%s\n' "$PSY_PORT" >> "$AYAR/ortam"
 fi
+if [ "${PSY_ODEV_PORT:-}" = "80" ]; then
+    sed -i '/^PSY_ODEV_PORT=/d' "$AYAR/ortam"
+    PSY_ODEV_PORT=""
+fi
 if [ -z "${PSY_ODEV_PORT:-}" ]; then
-    # Öğrenci portalı: 80 boşsa adres portsuz olur (http://ogretmen.lab/)
-    systemctl stop pardus-sinif-odev.service >/dev/null 2>&1 || true
+    # Öğrenci portalı: 127.0.0.1 üzerinde iç port; 80. portu reverse proxy dinler.
+    systemctl stop pardus-sinif-odev.service pardus-sinif-proxy.service >/dev/null 2>&1 || true
     PSY_ODEV_PORT=$("$PY" - "$PSY_PORT" <<'PYTHON'
 import socket, sys
-for port in [80] + list(range(8090, 8100)):
+for port in range(8090, 8100):
     if port == int(sys.argv[1]):
         continue
     s = socket.socket()
     try:
-        s.bind(("0.0.0.0", port))
+        s.bind(("127.0.0.1", port))
     except OSError:
         continue
     finally:
@@ -80,7 +84,7 @@ for port in [80] + list(range(8090, 8100)):
 PYTHON
 )
     if [ -z "$PSY_ODEV_PORT" ]; then
-        echo "HATA: Öğrenci portalı için boş port bulunamadı (80, 8090-8099)." >&2
+        echo "HATA: Öğrenci portalı için boş port bulunamadı (8090-8099)." >&2
         exit 1
     fi
     printf 'PSY_ODEV_PORT=%s\n' "$PSY_ODEV_PORT" >> "$AYAR/ortam"
@@ -115,12 +119,18 @@ if [ -z "${PSY_ODEV_AGLAR:-}" ] && [ -n "$AGLAR" ]; then
 fi
 set -- configure
 
-# 4) Güvenlik duvarı açıksa portal portu yalnız laboratuvar ağına açılır.
-#    Portal ayrıca kendi içinde de ağ dışını reddeder.
+# 4) Güvenlik duvarı açıksa port 80 (reverse proxy) yalnız laboratuvar ağına açılır.
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
     for ag in $(echo "${PSY_ODEV_AGLAR:-}" | tr ',' ' '); do
-        ufw allow from "$ag" to any port "$PSY_ODEV_PORT" proto tcp \
-            comment "pardus-sinif-odev" >/dev/null 2>&1 || true
+        ufw allow from "$ag" to any port 80 proto tcp \
+            comment "pardus-sinif-proxy" >/dev/null 2>&1 || true
+    done
+fi
+
+# Yerel alt alan adları öğretmen bilgisayarında doğrudan 127.0.0.1'e çözümlenir
+if [ -w /etc/hosts ]; then
+    for h in admin.ogretmen.lab odev.ogretmen.lab sinav.ogretmen.lab ogretmen.lab; do
+        grep -qE "(^|[[:space:]])${h}([[:space:]]|$)" /etc/hosts || printf '127.0.0.1\t%s\n' "$h" >> /etc/hosts
     done
 fi
 
@@ -134,9 +144,10 @@ SAGLIK=""
 PORTAL_SAGLIK=""
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
-    systemctl enable "$UYG.service" pardus-sinif-odev.service >/dev/null 2>&1
+    systemctl enable "$UYG.service" pardus-sinif-odev.service pardus-sinif-proxy.service >/dev/null 2>&1
     systemctl restart pardus-sinif-odev.service || true
     systemctl restart "$UYG.service"
+    systemctl restart pardus-sinif-proxy.service || true
     SAGLIK=$("$PY" - "$PSY_PORT" "$PSY_ODEV_PORT" <<'PYTHON'
 import sys, time, urllib.request
 durum = []

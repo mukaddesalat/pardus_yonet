@@ -9,7 +9,7 @@ etkilemez.
 
 import asyncio
 
-from . import ag, ayarlar, surum, veritabani
+from . import ag, ayarlar, saglik_kontrol, surum, veritabani
 
 ISLEMLER = {
     "durum": "Durum kontrolü",
@@ -132,6 +132,7 @@ def gorunum(cihaz: dict, veyon_hedef: str | None = None) -> dict:
     c["uygunluk"] = {islem: uygunluk(cihaz, islem) for islem in ISLEMLER}
     c["ogretmen_pc"] = ag.ogretmen_adresi_mi(cihaz["ip"])
     c["veyon"] = veyon_gorunumu(cihaz, veyon_hedef)
+    c["saglik"] = saglik_kontrol._saglik_coz(cihaz)
     return c
 
 

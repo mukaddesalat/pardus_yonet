@@ -26,9 +26,16 @@ if (okul) document.getElementById("okul-ad").textContent = okul;
 document.getElementById("alan").textContent = alan;
 document.getElementById("kategori").textContent = KAT_ADLARI[kat] || kat;
 document.getElementById("profil").textContent = profil;
-if (sinavMi) document.getElementById("sinav-notu").hidden = false;
+if (sinavMi) {
+  document.getElementById("sinav-notu").hidden = false;
+  const p = document.getElementById("btn-portal");
+  if (p) {
+    p.href = "http://sinav.ogretmen.lab/";
+    p.textContent = "📝 Sınav Portalına Git";
+  }
+}
 
 document.getElementById("btn-geri").addEventListener("click", () => {
   if (history.length > 1) history.back();
-  else location.href = "http://ogretmen.lab:8090/";
+  else location.href = sinavMi ? "http://sinav.ogretmen.lab/" : "http://odev.ogretmen.lab/";
 });

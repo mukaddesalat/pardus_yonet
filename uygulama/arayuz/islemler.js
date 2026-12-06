@@ -232,7 +232,7 @@ const m2s1 = {
           await isBaslat("/api/sinif/masaustu-url", {
             cihazlar: onay,
             baslik: "Ödev ve Sınav Portalı",
-            url: `${location.protocol}//${location.hostname || "ogretmen.lab"}:8090/`,
+            url: "http://odev.ogretmen.lab/",
             otomatik_ac: false,
             klasor: "Okul Kisayollari",
           });

@@ -84,7 +84,10 @@ const m5s1 = {
     $("#m5s1-saklama-formu").addEventListener("submit", async (o) => {
       o.preventDefault();
       try {
-        const s = await api("/api/ayarlar", { saklama_adedi: Number($("#m5s1-saklama").value) });
+        const s = await api("/api/ayarlar", {
+          saklama_adedi: Number($("#m5s1-saklama").value),
+          saglik_kontrol_aralik_sn: Number($("#m5s1-saglik-aralik")?.value ?? 180),
+        });
         bildir(`Her bilgisayarda en fazla ${s.saklama_adedi} yedek/karantina kaydı tutulacak.`);
       } catch (hata) { bildir(hata.message, true); }
     });
@@ -104,6 +107,7 @@ const m5s1 = {
     try {
       const a = await api("/api/ayarlar");
       $("#m5s1-saklama").value = a.saklama_adedi;
+      if ($("#m5s1-saglik-aralik")) $("#m5s1-saglik-aralik").value = a.saglik_kontrol_aralik_sn ?? 180;
       $("#m5s1-surum").textContent = `Sürüm ${a.versiyon} · ödev arşivi: ${a.odev_dizini} (temizlik ve sıfırlama bu dizine hiçbir zaman dokunmaz)`;
     } catch (hata) { bildir(hata.message, true); }
     await this.yedekleriYukle();
@@ -639,8 +643,9 @@ const m5s2 = {
       const slug = kimlikSlug(o.kullanici_adi || o.id);
       const yetkiler = Array.isArray(o.yetkiler) ? o.yetkiler : [];
       const yetkiEtiketi = o.rol === "admin"
-        ? "Tüm Menüler (Tam Yetki)"
+        ? "Tüm Menüler · Tüm Laboratuvarlar (Tam Yetki)"
         : [
+            `Lablar: ${(o.yetkili_lablar && o.yetkili_lablar.length) ? o.yetkili_lablar.join(", ") : "Yetkili lab yok"}`,
             "Sınıf Masası & Temizlik",
             "Ödev & Dosya Dağıt",
             "İşlem Geçmişi",
@@ -677,6 +682,20 @@ const m5s2 = {
     const yetkiler = (ogretmen && Array.isArray(ogretmen.yetkiler)) ? ogretmen.yetkiler : [];
     $("#ogf-yetki-paket").checked = yetkiler.includes("paket_gorunum");
     $("#ogf-yetki-komut").checked = yetkiler.includes("komut_gonder");
+    const yetkiliLablar = new Set((ogretmen && Array.isArray(ogretmen.yetkili_lablar)) ? ogretmen.yetkili_lablar : []);
+    const bilinenLablar = new Set([...Veri.labler(), ...yetkiliLablar]);
+    if (!bilinenLablar.size) bilinenLablar.add("Laboratuvar");
+    const labKap = $("#ogf-lablar-liste");
+    if (labKap) {
+      labKap.replaceChildren(...[...bilinenLablar].sort((a, b) => a.localeCompare(b, "tr")).map((lab) =>
+        el("label", { class: "onay-kutusu satir-ici" },
+          el("input", { type: "checkbox", class: "ogf-lab-kutu", value: lab, checked: yetkiliLablar.has(lab) }),
+          el("span", { metin: lab })
+        )
+      ));
+    }
+    const ekLabEl = $("#ogf-lab-ek");
+    if (ekLabEl) ekLabEl.value = "";
     $("#ogf-yetkiler-alan").hidden = $("#ogf-rol").value === "admin";
     $("#ogretmen-penceresi").showModal();
   },
@@ -690,14 +709,20 @@ const m5s2 = {
     const yetkiler = [];
     if ($("#ogf-yetki-paket").checked) yetkiler.push("paket_gorunum");
     if ($("#ogf-yetki-komut").checked) yetkiler.push("komut_gonder");
+    const labSet = new Set($$(".ogf-lab-kutu").filter((k) => k.checked).map((k) => k.value));
+    for (const ek of ($("#ogf-lab-ek")?.value || "").split(",")) {
+      const temiz = ek.trim();
+      if (temiz) labSet.add(temiz);
+    }
+    const yetkili_lablar = [...labSet];
     try {
       if (duzenlenenOgretmen) {
-        const govde = { ad_soyad, brans, rol, yetkiler };
+        const govde = { ad_soyad, brans, rol, yetkiler, yetkili_lablar };
         if (parola) govde.parola = parola;
         await api(`/api/ogretmenler/${duzenlenenOgretmen.id}`, govde, "PATCH");
         bildir("Öğretmen bilgileri güncellendi.");
       } else {
-        await api("/api/ogretmenler", { kullanici_adi, ad_soyad, brans, rol, parola, yetkiler });
+        await api("/api/ogretmenler", { kullanici_adi, ad_soyad, brans, rol, parola, yetkiler, yetkili_lablar });
         bildir("Yeni öğretmen hesabı oluşturuldu.");
       }
       $("#ogretmen-penceresi").close();
